@@ -69,6 +69,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `JOURNAL_ENC_KEY_VERSION` | No | Integer version tag for `JOURNAL_ENC_KEY` (default `1`). Bump when rotating to a new key. |
 | `JOURNAL_ENC_KEY_PREV` / `JOURNAL_ENC_KEY_PREV_VERSION` | No | Previous key/version, kept only during a rotation so old rows stay readable until `pnpm run rotate-key` has rewrapped them. |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | No | Web Push VAPID keypair + `mailto:` contact. All three required to enable the daily push reminder. Generate with `npx web-push generate-vapid-keys`. |
+| `ANTHROPIC_API_KEY` / `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` | No | All three enable guided meditations (script by Claude, voice by ElevenLabs; both are paid APIs). |
 | `REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the daily push reminder. Default `20:00`. Set `TZ` to pin the server timezone. |
 | `CHECKIN_REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the Thursday fortnightly check-in nudge. Default `09:00`. |
 
@@ -89,6 +90,7 @@ The server serves `dist/` if it exists, otherwise falls back to `public/` direct
 - The check-in quiz (`/quiz.html`) shows one item at a time; answers POST to `/api/results`. `/results.html` charts scores over time.
 - The thought record (`/cbt.html`) walks through 14 steps and saves to `/api/cbt/submit`. Link to `/cbt.html#list` to open the past-entries list directly.
 - If VAPID keys are configured, a toggle in the top bar subscribes the browser to the daily gratitude reminder and the Thursday-morning fortnightly check-in nudge (`services/pushService.js`, in-process schedulers — no cron).
+- Guided meditations (`/meditate.html`): pick a type and 5–25 minutes. Claude writes a new script, ElevenLabs voices it, and the server streams it as one MP3 of exactly that length, adding the silences. Held in memory only; nothing is stored.
 
 ## Notes on the check-in
 

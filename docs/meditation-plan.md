@@ -1,6 +1,6 @@
 # Guided meditations: plan
 
-Status: phase 1 (iPhone test) passed on 2026-11-28; next is the voice audition. The test code is in pull request #62 for reference.
+Status: phase 1 (iPhone test) passed on 2026-11-28; generation, pacing and page are built; voice calibration and live testing remain. The test code is in pull request #62 for reference.
 
 ## Requirements
 
@@ -36,10 +36,10 @@ A meditation is mostly silence, so the server controls the silence and produces 
 
 1. On the Begin tap, the page creates a random session id, sends `POST /api/meditations` (`id`, `type`, `minutes`, CSRF header), and **in the same tap** sets `audio.src` and calls `play()`. Waiting for the POST first would lose the user gesture on iOS.
 2. `GET /api/meditations/:id/audio` waits briefly if the POST hasn't arrived yet. Only the POST can start a paid generation.
-3. The stream opens with silence while the script is written, so the phone can be locked straight away.
+3. The stream opens with silence, extended in real time until the first words are ready (90 s at most), so the phone can be locked straight away. `GET /api/meditations/:id` reports `preparing`, `ready` or `failed`.
 4. Claude returns segments: `{ text, pauseWeight }`.
 5. Each segment goes to ElevenLabs (with `previous_text` for continuity) and into the buffer, a little ahead of playback or faster.
-6. The closing is placed so it ends at the end of the file.
+6. The closing is voiced first and placed so it ends at the end of the file.
 
 ### Sessions
 
@@ -56,11 +56,12 @@ A meditation is mostly silence, so the server controls the silence and produces 
 ### Script generation
 
 - `@anthropic-ai/sdk`, `claude-opus-5-5`, effort `low`, structured output, streaming.
+- The whole script is generated in one request.
 - Include server-side refusal fallbacks (`server-side-fallback-2026-07-01`, `fallbacks: "default"`) and check `stop_reason`.
 - Per-type config: guidance, speech share, minimum and maximum pause.
 - Variety: the server picks imagery and opening style at random.
 - Rules: gentle breathing with no long holds; walking keeps eyes open and attention on surroundings; plain spoken text only; no medical claims; spoken closing.
-- If the script isn't ready within the opening silence (about 20 s), switch to generating it in parts.
+- If the opening silence proves too long, switch to generating the script in parts.
 
 ### Voice
 
@@ -77,9 +78,11 @@ A meditation is mostly silence, so the server controls the silence and produces 
 |------|--------|
 | `routes/meditationRoutes.js` (mount in `routes/index.js`) | `POST /api/meditations`, `GET /api/meditations/:id/audio`, `DELETE /api/meditations/:id`; `validateCsrf` on POST and DELETE |
 | `controllers/meditationController.js` | Whitelist type and minutes, validate id, handle ranges |
-| `services/meditationService.js` | Sessions, pacing, script and voice calls |
+| `services/meditationService.js` | Sessions and pacing |
+| `services/meditationScript.js`, `services/meditationVoice.js` | Claude and ElevenLabs calls |
+| `scripts/voice-sample.js` | Voice audition and speaking-rate calibration |
 | `services/meditationPrompts.js` | Claude prompts: one shared system prompt plus a config per type. Server-side only, version controlled |
-| `lib/mp3-silence.js` | Silent frames, frame-aligned lengths, header stripping |
+| `lib/mp3.js` | Silent frames, frame-aligned lengths, header stripping |
 | `middleware/rateLimit.js` | Limit on starts (suggest 10 per hour) |
 | `public/meditate.html` | Type chips, duration stepper, Begin, player; Media Session metadata |
 | Nav in each page | Meditate pill |
