@@ -11,6 +11,5 @@ router.use(require('./assessmentRoutes'));
 router.use(require('./cbtRoutes'));
 router.use(require('./journalRoutes'));
 router.use(require('./pushRoutes'));
-router.use(require('../spike/meditationTest')); // THROWAWAY: iPhone audio test
 
 module.exports = router;

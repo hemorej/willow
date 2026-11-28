@@ -1,6 +1,6 @@
 # Guided meditations: plan
 
-Status: planned, not started.
+Status: phase 1 (iPhone test) passed on 2026-11-28; next is the voice audition. The test code is in pull request #62 for reference.
 
 ## Requirements
 
@@ -92,7 +92,7 @@ No database changes. The audio response sends `X-Accel-Buffering: no`, so nginx 
 
 ## Phases
 
-### 1. iPhone test (go / no-go)
+### 1. iPhone test (go / no-go): passed
 
 A throwaway endpoint behind login that slowly generates a fixed-length 25-minute MP3 from a few short speech clips and silence, with no Claude calls. Pushing to `main` deploys to production, so it needs a deliberate, temporary merge (or a test run over HTTPS some other way).
 
