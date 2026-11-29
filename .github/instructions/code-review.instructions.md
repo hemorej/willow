@@ -46,7 +46,7 @@ Security and privacy:
 - Every route that changes data uses `validateCsrf`.
 - SQL uses parameterised queries.
 - Escape user text before inserting it into the DOM.
-- Never log or send to Sentry journal text, answers, check-in results, credentials, tokens or request objects.
+- Never log journal text, answers, check-in results, credentials, tokens or request objects.
 - Journal bodies, journal JSON data and follow-up answers are encrypted before every write and decrypted after every read. Legacy plaintext must still read correctly, and key rotation must stay resumable.
 - Push subscription endpoints are checked against the allowed vendor hosts before they are stored.
 
