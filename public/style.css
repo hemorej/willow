@@ -1061,10 +1061,52 @@ button[hidden], .btn[hidden] {
 /* ---------------------------------------------------------------------- */
 
 .meditate { max-width: 560px; margin: 24px auto 0; text-align: center; }
+.meditate section { animation: meditate-in .35s ease both; }
 
-.meditate-types { display: grid; gap: 10px; margin: 22px 0; }
-a.meditate-type { text-decoration: none; }
-.meditate-back { display: inline-block; margin-top: 18px; color: var(--muted); font-size: 14px; }
+.meditate h2 {
+  font: 500 30px/1.15 var(--font-head);
+  letter-spacing: -.01em;
+  margin: 0 0 8px;
+}
+.meditate-lede { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 0 0 28px; }
+
+/* Back link sits above the heading, out of the way of the main action. */
+.meditate-nav { text-align: left; margin: -10px 0 14px; }
+.meditate-back {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: var(--muted); font-size: 14px; text-decoration: none;
+  padding: 4px 8px 4px 2px; border-radius: 8px;
+  transition: color .15s ease;
+}
+.meditate-back:hover { color: var(--accent); }
+
+/* Shared icon disc */
+.meditate-icon {
+  display: inline-grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  transition: background .15s ease, color .15s ease;
+}
+
+/* Choose screen: two paths */
+.meditate-paths { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.meditate-path {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 26px 18px 22px;
+  border: 1px solid var(--border); border-radius: 16px;
+  background: var(--card); color: var(--text); text-decoration: none;
+  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.meditate-path .meditate-icon { margin-bottom: 8px; }
+.meditate-path:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+.meditate-path:hover .meditate-icon { background: var(--accent); color: var(--on-accent); }
+.meditate-path-text { display: flex; flex-direction: column; gap: 4px; }
+.meditate-path-title { font: 500 20px var(--font-head); }
+.meditate-path-note { color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+
+/* Option tiles (guided types and wordless sounds) */
+.meditate-types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 26px; }
+.meditate-types:empty { display: none; }
 
 .meditate-type,
 .meditate-step,
@@ -1072,15 +1114,21 @@ a.meditate-type { text-decoration: none; }
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--text);
-  border-radius: 999px;
   font: 600 14px var(--font-body);
   cursor: pointer;
 }
 
-.meditate-type { padding: 13px 18px; }
-.meditate-step { width: 40px; height: 40px; padding: 0; font-size: 20px; }
+.meditate-type {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 14px; text-align: left;
+  transition: border-color .15s ease, background .15s ease;
+}
+.meditate-type:not(:has(.meditate-icon)) { justify-content: center; text-align: center; padding: 15px 14px; }
+.meditate-type .meditate-icon { width: 36px; height: 36px; flex-shrink: 0; }
+
+.meditate-step { width: 40px; height: 40px; padding: 0; font-size: 20px; border-radius: 999px; }
 .meditate-step:disabled { opacity: .4; cursor: default; }
-.meditate-stop { padding: 10px 20px; }
+.meditate-stop { padding: 11px 22px; border-radius: 11px; }
 
 /* Bare <button>s: neutralize the global button:hover fill (see .mood-btn). */
 .meditate-type:hover,
@@ -1093,10 +1141,61 @@ a.meditate-type { text-decoration: none; }
   background: var(--accent-soft);
   color: var(--accent);
 }
+.meditate-type[aria-pressed="true"] .meditate-icon { background: var(--accent); color: var(--on-accent); }
 
 .meditate-stepper,
-.meditate-controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin-bottom: 22px; }
+.meditate-controls { display: flex; justify-content: center; align-items: center; gap: 14px; }
+.meditate-stepper { gap: 18px; margin-bottom: 26px; }
 .meditate-stepper output { min-width: 72px; font: 500 20px var(--font-head); }
+
+.meditate-begin { min-width: 200px; }
+.meditate-controls .btn { min-width: 112px; }
+
+.meditate-note { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+.meditate-note:empty { display: none; }
+
+/* Player: a softly breathing orb while sound plays */
+.meditate-orb {
+  position: relative; display: grid; place-items: center;
+  width: 168px; height: 168px; margin: 6px auto 26px;
+  border-radius: 999px; color: var(--accent);
+  background: radial-gradient(circle, var(--accent-soft) 0 52%, transparent 53%);
+}
+.meditate-orb::before,
+.meditate-orb::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  border: 1px solid var(--accent); opacity: .18;
+}
+.meditate-orb::after { inset: 18px; opacity: .3; }
+.meditate-orb svg { position: relative; width: 34px; height: 34px; }
+
+.is-playing .meditate-orb { animation: meditate-breathe 8s ease-in-out infinite; }
+.is-playing .meditate-orb::before { animation: meditate-ripple 8s ease-in-out infinite; }
+
+.meditate-time { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; margin: 0; }
+.meditate-status { color: var(--muted); font-size: 14px; line-height: 1.5; min-height: 21px; margin: 10px 0 22px; }
+
+@keyframes meditate-breathe { 0%, 100% { transform: scale(.94); } 50% { transform: scale(1.04); } }
+@keyframes meditate-ripple { 0%, 100% { transform: scale(1); opacity: .18; } 50% { transform: scale(1.08); opacity: .06; } }
+@keyframes meditate-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .meditate section,
+  .is-playing .meditate-orb,
+  .is-playing .meditate-orb::before { animation: none; }
+  .meditate-path:hover { transform: none; }
+}
+
+@media (max-width: 560px) {
+  .meditate h2 { font-size: 26px; }
+  .meditate-paths { grid-template-columns: 1fr; }
+  .meditate-path { flex-direction: row; text-align: left; padding: 16px; gap: 14px; }
+  .meditate-path .meditate-icon { margin: 0; flex-shrink: 0; }
+  .meditate-path-text { gap: 2px; }
+  .meditate-types { gap: 8px; }
+  .meditate-type { padding: 10px 12px; gap: 10px; font-size: 13.5px; }
+  .meditate-orb { width: 144px; height: 144px; }
+}
 
 button, .btn {
   display: inline-block;

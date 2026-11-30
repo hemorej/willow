@@ -51,14 +51,29 @@
   <main class="card meditate">
     <section id="choose">
       <h2>Take a few quiet minutes</h2>
-      <div class="meditate-types">
-        <a class="meditate-type" href="#meditation">Meditation</a>
-        <a class="meditate-type" href="#wordless">Wordless</a>
+      <p class="meditate-lede">Follow a gentle voice, or simply listen.</p>
+      <div class="meditate-paths">
+        <a class="meditate-path" href="#meditation">
+          <span class="meditate-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M12 9.5v5"/><path d="M5 19c2-3 4.5-4.5 7-4.5s5 1.5 7 4.5z"/><path d="M7 13.5c2-.5 3-2.5 5-3 2 .5 3 2.5 5 3"/></svg></span>
+          <span class="meditate-path-text">
+            <span class="meditate-path-title">Meditation</span>
+            <span class="meditate-path-note">A guided session, spoken aloud</span>
+          </span>
+        </a>
+        <a class="meditate-path" href="#wordless">
+          <span class="meditate-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4"/><path d="M7 7v10"/><path d="M11 4v16"/><path d="M15 8v8"/><path d="M19 10.5v3"/></svg></span>
+          <span class="meditate-path-text">
+            <span class="meditate-path-title">Wordless</span>
+            <span class="meditate-path-note">Calming sound, no words</span>
+          </span>
+        </a>
       </div>
     </section>
 
     <section id="setup" hidden>
+      <div class="meditate-nav"><a class="meditate-back" href="#"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</a></div>
       <h2>Meditation</h2>
+      <p class="meditate-lede">Choose a practice and how long you’d like.</p>
       <div class="meditate-types" id="types" role="group" aria-label="Meditation type">
         <button type="button" class="meditate-type" data-type="breathing" aria-pressed="false">Breathing</button>
         <button type="button" class="meditate-type" data-type="body" aria-pressed="false">Body anchor</button>
@@ -71,13 +86,13 @@
         <button type="button" class="meditate-step" id="longer" aria-label="Longer">+</button>
       </div>
       <button type="button" class="btn meditate-begin" id="begin" disabled>Begin</button>
-      <div><a class="meditate-back" href="#">Back</a></div>
     </section>
 
     <section id="player" hidden>
+      <div class="meditate-orb" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M12 9.5v5"/><path d="M5 19c2-3 4.5-4.5 7-4.5s5 1.5 7 4.5z"/><path d="M7 13.5c2-.5 3-2.5 5-3 2 .5 3 2.5 5 3"/></svg></div>
       <h2 id="title"></h2>
-      <p class="muted" id="time"></p>
-      <p id="status" role="status"></p>
+      <p class="meditate-time" id="time"></p>
+      <p class="meditate-status" id="status" role="status"></p>
       <div class="meditate-controls">
         <button type="button" class="btn" id="toggle">Pause</button>
         <button type="button" class="meditate-stop" id="stop">Stop</button>
@@ -85,17 +100,20 @@
     </section>
 
     <section id="sounds" hidden>
+      <div class="meditate-nav"><a class="meditate-back" href="#"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</a></div>
       <h2>Wordless</h2>
-      <p class="muted" id="sounds-note" role="status"></p>
+      <p class="meditate-lede">Pick a sound. It plays on a loop until you stop it.</p>
+      <p class="meditate-note" id="sounds-note" role="status"></p>
       <div class="meditate-types" id="sound-list" role="group" aria-label="Sound"></div>
-      <button type="button" class="btn" id="sound-begin" disabled>Begin</button>
-      <button type="button" class="btn" id="sound-retry" hidden>Try again</button>
-      <div><a class="meditate-back" href="#">Back</a></div>
+      <button type="button" class="btn meditate-begin" id="sound-begin" disabled>Begin</button>
+      <button type="button" class="btn meditate-begin" id="sound-retry" hidden>Try again</button>
     </section>
 
     <section id="sound-player" hidden>
+      <div class="meditate-orb" id="sound-orb" aria-hidden="true"></div>
       <h2 id="sound-title"></h2>
-      <p id="sound-status" role="status"></p>
+      <p class="meditate-time">Looping</p>
+      <p class="meditate-status" id="sound-status" role="status"></p>
       <div class="meditate-controls">
         <button type="button" class="btn" id="sound-toggle">Pause</button>
         <button type="button" class="meditate-stop" id="sound-stop">Stop</button>
@@ -153,6 +171,13 @@ const SCREENS = ['choose', 'setup', 'player', 'sounds', 'sound-player'];
 
 function show(screen) {
   for (const id of SCREENS) $(id).hidden = id !== screen;
+  setPlaying($('player'), false);
+  setPlaying($('sound-player'), false);
+}
+
+/** Let the orb breathe only while sound is actually playing. */
+function setPlaying(section, on) {
+  section.classList.toggle('is-playing', on);
 }
 
 function unload(element) {
@@ -287,11 +312,12 @@ audio.addEventListener('timeupdate', () => {
   if (audio.currentTime > 0) lastTime = audio.currentTime;
   if (Number.isFinite(audio.duration)) $('time').textContent = `${clock(lastTime)} of ${clock(audio.duration)}`;
 });
-audio.addEventListener('playing', () => { $('toggle').textContent = 'Pause'; check(); });
-audio.addEventListener('pause', () => { $('toggle').textContent = 'Play'; });
+audio.addEventListener('playing', () => { $('toggle').textContent = 'Pause'; setPlaying($('player'), true); check(); });
+audio.addEventListener('pause', () => { $('toggle').textContent = 'Play'; setPlaying($('player'), false); });
 audio.addEventListener('ended', () => {
   if (!session) return;
   clearInterval(poll);
+  setPlaying($('player'), false);
   setStatus('Your meditation is complete.');
   $('toggle').hidden = true;
   $('stop').textContent = 'Done';
@@ -299,6 +325,7 @@ audio.addEventListener('ended', () => {
 audio.addEventListener('error', () => {
   if (!session) return;
   broken = true;
+  setPlaying($('player'), false);
   $('toggle').textContent = 'Play';
   setStatus('Playback was interrupted. Press play to continue.');
   check();
@@ -306,6 +333,22 @@ audio.addEventListener('error', () => {
 window.addEventListener('online', () => { if (broken) reload(); });
 
 // --- Wordless ---------------------------------------------------------------
+
+const ICON = (paths) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const SOUND_ICONS = [
+  [/wave|ocean|sea|surf/, '<path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>'],
+  [/rain|storm|drizzle/, '<path d="M7 15a4.5 4.5 0 1 1 1.2-8.8A5.5 5.5 0 0 1 18.5 8 3.5 3.5 0 0 1 17 15z"/><path d="M8 18.5l-1 2"/><path d="M12 18.5l-1 2"/><path d="M16 18.5l-1 2"/>'],
+  [/a380|plane|flight|cabin|jet/, '<path d="M10.5 3.5c0-.8.7-1.5 1.5-1.5s1.5.7 1.5 1.5V9l7 4v2l-7-2v5l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-5l-7 2v-2l7-4z"/>'],
+  [/rumble|earth|deep|thunder/, '<path d="M2 19l6-9 4 5 3-3 7 7z"/><path d="M2 19h20"/>'],
+  [/lo-?fi|dream|music|ambient/, '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'],
+  [/noise|brown|white|pink|hum/, '<path d="M3 12h2l2-5 3 10 3-12 3 12 2-5h3"/>']
+];
+const FALLBACK_ICON = '<path d="M3 10v4"/><path d="M7 7v10"/><path d="M11 4v16"/><path d="M15 8v8"/><path d="M19 10.5v3"/>';
+
+function soundIcon(title) {
+  const match = SOUND_ICONS.find(([pattern]) => pattern.test(title.toLowerCase()));
+  return ICON(match ? match[1] : FALLBACK_ICON);
+}
 
 const loop = new Audio();
 loop.loop = true;
@@ -334,7 +377,12 @@ function renderSounds() {
     button.type = 'button';
     button.className = 'meditate-type';
     button.dataset.id = sound.id;
-    button.textContent = sound.title;
+    const icon = document.createElement('span');
+    icon.className = 'meditate-icon';
+    icon.innerHTML = soundIcon(sound.title);
+    const label = document.createElement('span');
+    label.textContent = sound.title;
+    button.append(icon, label);
     button.setAttribute('aria-pressed', String(sound.id === chosen));
     return button;
   }));
@@ -398,6 +446,7 @@ function beginSound() {
   showError('');
   show('sound-player');
   $('sound-title').textContent = sound.title;
+  $('sound-orb').innerHTML = soundIcon(sound.title);
   startLoop();
   lockScreen(sound.title, resumeLoop, () => loop.pause());
 }
@@ -407,6 +456,7 @@ async function loopFailed() {
   const mine = playing;
   if (!mine) return;
   loopBroken = true;
+  setPlaying($('sound-player'), false);
   $('sound-toggle').textContent = 'Play';
   $('sound-status').textContent = INTERRUPTED;
   let list;
@@ -437,8 +487,8 @@ $('sound-begin').addEventListener('click', beginSound);
 $('sound-retry').addEventListener('click', () => showSounds());
 $('sound-toggle').addEventListener('click', () => (loop.paused || loopBroken ? resumeLoop() : loop.pause()));
 $('sound-stop').addEventListener('click', () => { endSound(); showSounds(); });
-loop.addEventListener('playing', () => { $('sound-toggle').textContent = 'Pause'; $('sound-status').textContent = ''; });
-loop.addEventListener('pause', () => { $('sound-toggle').textContent = 'Play'; });
+loop.addEventListener('playing', () => { $('sound-toggle').textContent = 'Pause'; $('sound-status').textContent = ''; setPlaying($('sound-player'), true); });
+loop.addEventListener('pause', () => { $('sound-toggle').textContent = 'Play'; setPlaying($('sound-player'), false); });
 loop.addEventListener('error', loopFailed);
 window.addEventListener('online', () => { if (loopBroken) resumeLoop(); });
 
