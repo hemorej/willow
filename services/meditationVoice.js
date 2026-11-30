@@ -1,5 +1,6 @@
 // ElevenLabs text-to-speech: one short piece of script in, MP3 frames out.
 
+const { setTimeout: sleep } = require('timers/promises');
 const { audioFrames } = require('../lib/mp3');
 const { ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID } = require('../config/env');
 
@@ -39,10 +40,12 @@ async function speak(text, { previousText, signal, model = MODEL } = {}) {
         const detail = await response.json().then((b) => b.detail?.status || b.detail?.code, () => '');
         throw new Error(`ElevenLabs returned ${response.status} ${detail || ''}`.trim());
       }
-      return audioFrames(Buffer.from(await response.arrayBuffer()));
+      const body = Buffer.from(await response.arrayBuffer());
+      retryable = false; // a clip in the wrong format would come back the same, and cost again
+      return audioFrames(body);
     } catch (err) {
       if (!retryable || attempt === ATTEMPTS || signal?.aborted) throw err;
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+      await sleep(attempt * 1000, undefined, { signal });
     }
   }
 }
