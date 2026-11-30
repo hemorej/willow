@@ -17,6 +17,13 @@
 /* Sage palette — light (default) and dark. Resolved by theme.js, which sets
    data-theme="light"|"dark" on <html> based on the Auto/Light/Dark setting
    and the 7pm-6am auto schedule. */
+:root {
+  /* Shared by .container and the fixed .auth-bar so "Sign out" sits on the
+     same centre line as the top bar (wordmark + nav pills, all 32px tall). */
+  --top-bar-offset: 18px;
+  --top-bar-height: 32px;
+}
+
 :root,
 :root[data-theme="light"] {
   --bg: #f1f2ec;
@@ -60,7 +67,7 @@ body {
 .container {
   max-width: 920px;
   margin: 0 auto;
-  padding: 26px 28px 120px;
+  padding: var(--top-bar-offset) 28px 120px;
   position: relative;
 }
 
@@ -455,7 +462,8 @@ body {
   outline: none;
   resize: none;
   background: transparent;
-  font: 400 27px/1.6 var(--font-head);
+  /* One step (~1.5×) below the 34px title, matching the mobile scale. */
+  font: 400 23px/1.55 var(--font-head);
   letter-spacing: -.005em;
   color: var(--text);
   padding: 0;
@@ -582,10 +590,14 @@ body {
     margin-bottom: 16px;
   }
 
+  /* Mobile type scale (at 390px): eyebrow/UI 12–14 · writing 20 ·
+     wordmark 21 · title 30. The title is the only display size; the
+     writing area is a step below it so the prompt doesn't compete. */
   .greeting-row .journal-greeting {
     margin: 0;
-    padding-top: 6px; /* centres the first line on the button */
-    font-size: clamp(24px, 7.47vw, 32px);
+    font-size: clamp(26px, 7.7vw, 28px);
+    /* Centres the first line on the 44px button at any font size. */
+    padding-top: calc((44px - 1.15em) / 2);
   }
 
   .journal-home .save-compact-btn {
@@ -596,14 +608,15 @@ body {
     height: 44px;
     margin: 0 0 4px 12px;
     padding: 0 16px;
-    font-size: clamp(12px, 3.47vw, 15px);
+    font-size: 14px;
   }
 
   .compose-page .journal-textarea {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    font-size: clamp(19px, 5.87vw, 25px);
+    font-size: clamp(18px, 5.13vw, 21px);
+    line-height: 1.55;
   }
 
   .compose-page .journal-footer {
@@ -1857,9 +1870,12 @@ input[type="range"] {
 
 .auth-bar {
   position: fixed;
-  top: 14px;
+  top: var(--top-bar-offset);
   right: 20px;
   z-index: 100;
+  height: var(--top-bar-height);
+  display: flex;
+  align-items: center;
 }
 
 .auth-bar a {
