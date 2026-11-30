@@ -1063,6 +1063,8 @@ button[hidden], .btn[hidden] {
 .meditate { max-width: 560px; margin: 24px auto 0; text-align: center; }
 
 .meditate-types { display: grid; gap: 10px; margin: 22px 0; }
+a.meditate-type { text-decoration: none; }
+.meditate-back { display: inline-block; margin-top: 18px; color: var(--muted); font-size: 14px; }
 
 .meditate-type,
 .meditate-step,

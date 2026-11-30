@@ -35,6 +35,7 @@ everything specific to this app. Facts as of 2026-10-23.
 /home/forge/willow.jerome-arfouche.ca/
   .env                       sourced by the supervisor program (`set -a; source .env`) — see env.example
   current -> releases/<id>
+  (SOUNDS_DIR)/              sounds.json + MP3s for wordless playback; set in .env, copied by hand
   releases/<id>/
     .env -> ../../.env
     public/fonts -> /mnt//data-volume/willowfonts     (double slash: VOLUME_NAME has a leading "/")

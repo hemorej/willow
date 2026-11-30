@@ -9,6 +9,7 @@ git remote set-url origin "$(git remote get-url origin | sed -E 's#^(https?://)[
 $PNPM_PATH install --frozen-lockfile
 
 ln -s /mnt/$VOLUME_NAME/willowfonts public/fonts
+ln -s /mnt/$VOLUME_NAME/sounds sounds
 
 $PNPM_PATH build
 

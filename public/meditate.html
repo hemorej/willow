@@ -49,8 +49,16 @@
     </div>
   </header>
   <main class="card meditate">
-    <section id="setup">
+    <section id="choose">
       <h2>Take a few quiet minutes</h2>
+      <div class="meditate-types">
+        <a class="meditate-type" href="#meditation">Meditation</a>
+        <a class="meditate-type" href="#wordless">Wordless</a>
+      </div>
+    </section>
+
+    <section id="setup" hidden>
+      <h2>Meditation</h2>
       <div class="meditate-types" id="types" role="group" aria-label="Meditation type">
         <button type="button" class="meditate-type" data-type="breathing" aria-pressed="false">Breathing</button>
         <button type="button" class="meditate-type" data-type="body" aria-pressed="false">Body anchor</button>
@@ -63,6 +71,7 @@
         <button type="button" class="meditate-step" id="longer" aria-label="Longer">+</button>
       </div>
       <button type="button" class="btn meditate-begin" id="begin" disabled>Begin</button>
+      <div><a class="meditate-back" href="#">Back</a></div>
     </section>
 
     <section id="player" hidden>
@@ -72,6 +81,24 @@
       <div class="meditate-controls">
         <button type="button" class="btn" id="toggle">Pause</button>
         <button type="button" class="meditate-stop" id="stop">Stop</button>
+      </div>
+    </section>
+
+    <section id="sounds" hidden>
+      <h2>Wordless</h2>
+      <p class="muted" id="sounds-note" role="status"></p>
+      <div class="meditate-types" id="sound-list" role="group" aria-label="Sound"></div>
+      <button type="button" class="btn" id="sound-begin" disabled>Begin</button>
+      <button type="button" class="btn" id="sound-retry" hidden>Try again</button>
+      <div><a class="meditate-back" href="#">Back</a></div>
+    </section>
+
+    <section id="sound-player" hidden>
+      <h2 id="sound-title"></h2>
+      <p id="sound-status" role="status"></p>
+      <div class="meditate-controls">
+        <button type="button" class="btn" id="sound-toggle">Pause</button>
+        <button type="button" class="meditate-stop" id="sound-stop">Stop</button>
       </div>
     </section>
 
@@ -122,14 +149,43 @@ function api(method, url, body) {
   });
 }
 
-function showSetup(message) {
+const SCREENS = ['choose', 'setup', 'player', 'sounds', 'sound-player'];
+
+function show(screen) {
+  for (const id of SCREENS) $(id).hidden = id !== screen;
+}
+
+function unload(element) {
+  element.pause();
+  element.removeAttribute('src');
+  element.load();
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+}
+
+/** Name the sound on the lock screen and wire its play and pause buttons. */
+function lockScreen(title, onPlay, onPause) {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Willow' });
+  navigator.mediaSession.setActionHandler('play', onPlay);
+  navigator.mediaSession.setActionHandler('pause', onPause);
+}
+
+function endMeditation() {
+  if (!session) return;
   clearInterval(poll);
   session = null;
-  audio.pause();
-  audio.removeAttribute('src');
-  audio.load();
-  $('player').hidden = true;
-  $('setup').hidden = false;
+  unload(audio);
+}
+
+/** Stop button or leaving the page section: also tell the server to forget it. */
+function stopMeditation() {
+  if (session) api('DELETE', `/api/meditations/${session.id}`).catch(() => {});
+  endMeditation();
+}
+
+function showSetup(message) {
+  endMeditation();
+  show('setup');
   showError(message || '');
 }
 
@@ -149,8 +205,7 @@ function begin() {
   lastTime = 0;
   broken = false;
   showError('');
-  $('setup').hidden = true;
-  $('player').hidden = false;
+  show('player');
   $('toggle').hidden = false;
   $('stop').textContent = 'Stop';
   $('title').textContent = label;
@@ -166,12 +221,7 @@ function begin() {
   audio.src = `/api/meditations/${id}/audio`;
   play();
   poll = setInterval(check, 4000);
-
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: label, artist: 'Willow' });
-    navigator.mediaSession.setActionHandler('play', resume);
-    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-  }
+  lockScreen(label, resume, () => audio.pause());
 }
 
 /** Ask the server how the session is doing; ends the player if it can't continue. */
@@ -227,7 +277,7 @@ $('longer').addEventListener('click', () => { minutes = Math.min(25, minutes + 5
 $('begin').addEventListener('click', begin);
 $('toggle').addEventListener('click', () => (audio.paused || broken ? resume() : audio.pause()));
 $('stop').addEventListener('click', () => {
-  if (session) api('DELETE', `/api/meditations/${session.id}`).catch(() => {});
+  stopMeditation();
   showSetup();
 });
 
@@ -255,7 +305,158 @@ audio.addEventListener('error', () => {
 });
 window.addEventListener('online', () => { if (broken) reload(); });
 
+// --- Wordless ---------------------------------------------------------------
+
+const loop = new Audio();
+loop.loop = true;
+let sounds = [];
+let chosen = null; // id selected in the list
+let playing = null; // { id, title, url }
+let loopBroken = false;
+let listRequest = 0;
+
+const UNAVAILABLE = 'Sounds aren’t available right now.';
+const SIGNED_OUT = 'You have been signed out. Reload the page to sign in.';
+const INTERRUPTED = 'Playback was interrupted. Press play to continue.';
+
+/** The playable sounds. Throws with a message fit to show. */
+async function fetchSounds() {
+  const r = await fetch('/api/noises', { cache: 'no-store' }).catch(() => null);
+  if (r && r.status === 401) throw new Error(SIGNED_OUT);
+  const d = r && r.ok ? await r.json().catch(() => null) : null;
+  if (!d || !Array.isArray(d.sounds)) throw new Error(UNAVAILABLE);
+  return d.sounds;
+}
+
+function renderSounds() {
+  $('sound-list').replaceChildren(...sounds.map((sound) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'meditate-type';
+    button.dataset.id = sound.id;
+    button.textContent = sound.title;
+    button.setAttribute('aria-pressed', String(sound.id === chosen));
+    return button;
+  }));
+  $('sound-begin').disabled = !sounds.some((s) => s.id === chosen);
+}
+
+async function showSounds(message) {
+  const mine = ++listRequest;
+  show('sounds');
+  showError(message || '');
+  sounds = [];
+  renderSounds();
+  $('sounds-note').textContent = 'Loading sounds…';
+  $('sound-begin').hidden = false;
+  $('sound-retry').hidden = true;
+  let note = '';
+  let list = [];
+  try {
+    list = await fetchSounds();
+    if (!list.length) note = UNAVAILABLE;
+  } catch (e) {
+    note = e.message;
+  }
+  // The user may have moved on while this was loading.
+  if (mine !== listRequest || $('sounds').hidden) return;
+  sounds = list;
+  renderSounds();
+  $('sounds-note').textContent = note;
+  $('sound-begin').hidden = Boolean(note);
+  $('sound-retry').hidden = !note;
+}
+
+function endSound() {
+  if (!playing) return;
+  playing = null;
+  unload(loop);
+}
+
+function playLoop() {
+  loop.play().catch(() => { $('sound-toggle').textContent = 'Play'; });
+}
+
+/** Load the file afresh and play; used to start and to recover. */
+function startLoop() {
+  loopBroken = false;
+  $('sound-status').textContent = '';
+  loop.src = playing.url;
+  playLoop();
+}
+
+function resumeLoop() {
+  if (!playing) return;
+  if (loopBroken || loop.error) startLoop();
+  else playLoop();
+}
+
+function beginSound() {
+  const sound = sounds.find((s) => s.id === chosen);
+  if (!sound) return;
+  playing = sound;
+  showError('');
+  show('sound-player');
+  $('sound-title').textContent = sound.title;
+  startLoop();
+  lockScreen(sound.title, resumeLoop, () => loop.pause());
+}
+
+/** Tell a lost connection apart from a file that has gone from the server. */
+async function loopFailed() {
+  const mine = playing;
+  if (!mine) return;
+  loopBroken = true;
+  $('sound-toggle').textContent = 'Play';
+  $('sound-status').textContent = INTERRUPTED;
+  let list;
+  try {
+    list = await fetchSounds();
+  } catch (e) {
+    if (playing === mine && e.message === SIGNED_OUT) $('sound-status').textContent = SIGNED_OUT;
+    return;
+  }
+  if (playing !== mine) return;
+  const current = list.find((s) => s.id === mine.id);
+  if (current) {
+    playing = current; // the file may have been replaced
+    return;
+  }
+  endSound();
+  chosen = null;
+  showSounds('That sound is no longer available.');
+}
+
+$('sound-list').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-id]');
+  if (!button) return;
+  chosen = button.dataset.id;
+  renderSounds();
+});
+$('sound-begin').addEventListener('click', beginSound);
+$('sound-retry').addEventListener('click', () => showSounds());
+$('sound-toggle').addEventListener('click', () => (loop.paused || loopBroken ? resumeLoop() : loop.pause()));
+$('sound-stop').addEventListener('click', () => { endSound(); showSounds(); });
+loop.addEventListener('playing', () => { $('sound-toggle').textContent = 'Pause'; $('sound-status').textContent = ''; });
+loop.addEventListener('pause', () => { $('sound-toggle').textContent = 'Play'; });
+loop.addEventListener('error', loopFailed);
+window.addEventListener('online', () => { if (loopBroken) resumeLoop(); });
+
+// --- Screens ----------------------------------------------------------------
+
+/** Show the section named by the address, stopping whatever was playing. */
+function route() {
+  stopMeditation();
+  endSound();
+  showError('');
+  if (location.hash === '#wordless') return showSounds();
+  show(location.hash === '#meditation' ? 'setup' : 'choose');
+}
+
+window.addEventListener('hashchange', route);
+
 update();
+route();
 loadToken();
 </script>
 </body>

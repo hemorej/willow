@@ -49,7 +49,12 @@ const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID || '';
 const MEDITATION_ENABLED = Boolean(process.env.ANTHROPIC_API_KEY && ELEVENLABS_API_KEY && ELEVENLABS_VOICE_ID);
 if (!MEDITATION_ENABLED) logger.warn('config.meditation_disabled');
 
+// Wordless sounds: a folder holding sounds.json and the MP3s it lists. In
+// production it lives outside the release directory so it survives deploys.
+const SOUNDS_DIR = path.resolve(process.env.SOUNDS_DIR || path.join(__dirname, '..', 'sounds'));
+
 module.exports = {
+  SOUNDS_DIR,
   ELEVENLABS_API_KEY,
   ELEVENLABS_VOICE_ID,
   MEDITATION_ENABLED,
