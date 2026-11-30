@@ -4,7 +4,7 @@
 const Anthropic = require('@anthropic-ai/sdk');
 const { SYSTEM, buildRequest } = require('./meditationPrompts');
 
-const MODEL = 'claude-opus-5-5';
+const MODEL = 'claude-sonnet-5-5';
 const TIMEOUT_MS = 60 * 1000;
 
 const SEGMENT = {

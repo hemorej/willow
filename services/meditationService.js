@@ -27,15 +27,15 @@ function append(session, data) {
   session.events.emit('change');
 }
 
-/** The closing segments voiced into one clip, with a short pause between each. */
+/**
+ * The closing segments voiced into one clip, with a short pause between each.
+ * Each clip's previous text is known up front, so they are voiced in parallel.
+ */
 async function voiceClosing(closing, previousText, signal) {
-  const parts = [];
-  for (const text of closing) {
-    if (parts.length) parts.push(silence(seconds(CLOSING_PAUSE_SECONDS)));
-    parts.push(await speak(text, { previousText, signal }));
-    previousText = text;
-  }
-  return Buffer.concat(parts);
+  const clips = await Promise.all(closing.map((text, i) =>
+    speak(text, { previousText: i ? closing[i - 1] : previousText, signal })));
+  const pause = silence(seconds(CLOSING_PAUSE_SECONDS));
+  return Buffer.concat(clips.flatMap((clip, i) => (i ? [pause, clip] : [clip])));
 }
 
 /**
@@ -62,7 +62,7 @@ async function generate(session) {
   try {
     const { segments, closing } = await writeScript(session.type, session.minutes, signal);
 
-    // Voiced together, so the closing doesn't hold up the first words.
+    // Voiced together: the first words wait for one round of TTS calls, not the closing in series.
     const [closingAudio, firstSpeech] = await Promise.all([
       voiceClosing(closing, segments.at(-1).text, signal),
       speak(segments[0].text, { signal })
