@@ -27,10 +27,22 @@ function append(session, data) {
   session.events.emit('change');
 }
 
+/** The closing segments voiced into one clip, with a short pause between each. */
+async function voiceClosing(closing, previousText, signal) {
+  const parts = [];
+  for (const text of closing) {
+    if (parts.length) parts.push(silence(seconds(CLOSING_PAUSE_SECONDS)));
+    parts.push(await speak(text, { previousText, signal }));
+    previousText = text;
+  }
+  return Buffer.concat(parts);
+}
+
 /**
  * Write the script, then voice it into the session's buffer. The closing is
- * voiced first so it can be placed to end exactly at the end; the room before
- * it is shared out as pauses, recalculated after every segment.
+ * voiced alongside the first segment, before the rest, so it can be placed to
+ * end exactly at the end; the room before it is shared out as pauses,
+ * recalculated after every segment.
  */
 async function generate(session) {
   const { signal } = session.abort;
@@ -39,6 +51,7 @@ async function generate(session) {
   const waiting = setInterval(() => {
     const target = seconds(LEAD_SECONDS + (Date.now() - startedAt) / 1000);
     if (target > seconds(MAX_WAIT_SECONDS)) {
+      clearInterval(waiting);
       fail(session, new Error('Timed out waiting for the first words'));
     } else if (target > session.filled) {
       append(session, silence(target - session.filled));
@@ -49,14 +62,11 @@ async function generate(session) {
   try {
     const { segments, closing } = await writeScript(session.type, session.minutes, signal);
 
-    const closingParts = [];
-    let previousText = segments.slice(-1)[0].text;
-    for (const text of closing) {
-      if (closingParts.length) closingParts.push(silence(seconds(CLOSING_PAUSE_SECONDS)));
-      closingParts.push(await speak(text, { previousText, signal }));
-      previousText = text;
-    }
-    const closingAudio = Buffer.concat(closingParts);
+    // Voiced together, so the closing doesn't hold up the first words.
+    const [closingAudio, firstSpeech] = await Promise.all([
+      voiceClosing(closing, segments.at(-1).text, signal),
+      speak(segments[0].text, { signal })
+    ]);
     // Two frames of slack, as silence is rounded up to whole frames.
     const bodyEnd = session.audio.length - closingAudio.length - 418;
 
@@ -66,7 +76,7 @@ async function generate(session) {
     let dropped = 0;
     const wordCount = (s) => s.text.split(/\s+/).length;
     const estimate = (list) => list.reduce((sum, s) => sum + seconds(wordCount(s) / wordsPerSecond), 0);
-    previousText = '';
+    let previousText = '';
 
     for (let i = 0; i < segments.length; i++) {
       const segment = segments[i];
@@ -78,7 +88,7 @@ async function generate(session) {
       }
       let speech;
       try {
-        speech = await speak(segment.text, { previousText, signal });
+        speech = i === 0 ? firstSpeech : await speak(segment.text, { previousText, signal });
       } catch (err) {
         // The practice can do without an optional segment, once it is under way.
         if (!segment.optional || session.state !== 'ready' || signal.aborted) throw err;
