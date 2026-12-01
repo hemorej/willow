@@ -159,7 +159,21 @@
 
     const pool = PROMPTS[partOfDay(now.getHours())];
     const seed = Math.floor(Math.random() * 997);
-    const regularPlaceholder = pool[seed % pool.length];
+    let regularPlaceholder = pool[seed % pool.length];
+
+    // Arriving from a completed guided meditation (?meditated=<type>, see
+    // meditate.html): swap in a type-specific hint. Whitelisted; anything else is ignored.
+    const MEDITATION_HINTS = {
+      breathing: 'How do your breath and body feel after that breathing practice?',
+      body: 'What do you notice in your body after that body anchor?',
+      walking: 'How do you feel after that mindful walk?',
+      compassion: 'How are you speaking to yourself after that self-compassion practice?'
+    };
+    const meditated = new URLSearchParams(location.search).get('meditated');
+    if (Object.hasOwn(MEDITATION_HINTS, meditated)) {
+      regularPlaceholder = MEDITATION_HINTS[meditated];
+      history.replaceState(null, '', location.pathname);
+    }
     const greetingEl = document.getElementById('greeting');
     const REGULAR_HEADER = 'Checking in';
     greetingEl.textContent = REGULAR_HEADER;
