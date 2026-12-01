@@ -162,6 +162,7 @@ function showError(message) {
 function api(method, url, body) {
   return fetch(url, {
     method,
+    keepalive: method === 'DELETE', // must outlive the page on pagehide
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
     body: body && JSON.stringify(body)
   });
@@ -508,6 +509,11 @@ function route() {
 }
 
 window.addEventListener('hashchange', route);
+window.addEventListener('pagehide', () => {
+  if (!session) return;
+  stopMeditation();
+  showSetup(); // in case Back restores this page from cache
+});
 
 update();
 route();
