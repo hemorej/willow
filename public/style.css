@@ -1145,6 +1145,7 @@ button[hidden], .btn[hidden] {
 
 .meditate-stepper,
 .meditate-controls { display: flex; justify-content: center; align-items: center; gap: 14px; }
+.meditate-controls[hidden] { display: none; }
 .meditate-stepper { gap: 18px; margin-bottom: 26px; }
 .meditate-stepper output { min-width: 72px; font: 500 20px var(--font-head); }
 

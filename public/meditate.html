@@ -93,7 +93,11 @@
       <h2 id="title"></h2>
       <p class="meditate-time" id="time"></p>
       <p class="meditate-status" id="status" role="status"></p>
-      <div class="meditate-controls">
+      <div class="meditate-controls" id="followup" hidden>
+        <a class="btn" id="followup-write" href="/">Write how I feel</a>
+        <button type="button" class="meditate-stop" id="followup-skip">Not now</button>
+      </div>
+      <div class="meditate-controls" id="controls">
         <button type="button" class="btn" id="toggle">Pause</button>
         <button type="button" class="meditate-stop" id="stop">Stop</button>
       </div>
@@ -172,6 +176,8 @@ const SCREENS = ['choose', 'setup', 'player', 'sounds', 'sound-player'];
 
 function show(screen) {
   for (const id of SCREENS) $(id).hidden = id !== screen;
+  $('followup').hidden = true;
+  $('controls').hidden = false;
   setPlaying($('player'), false);
   setPlaying($('sound-player'), false);
 }
@@ -226,7 +232,7 @@ function play() {
 function begin() {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
   const label = $('types').querySelector(`[data-type="${type}"]`).textContent;
-  const mine = { id, label };
+  const mine = { id, label, type };
   session = mine;
   lastTime = 0;
   broken = false;
@@ -319,13 +325,19 @@ audio.addEventListener('timeupdate', () => {
 });
 audio.addEventListener('playing', () => { $('toggle').textContent = 'Pause'; setPlaying($('player'), true); check(); });
 audio.addEventListener('pause', () => { $('toggle').textContent = 'Play'; setPlaying($('player'), false); });
-audio.addEventListener('ended', () => {
+function onEnded() {
   if (!session) return;
   clearInterval(poll);
   setPlaying($('player'), false);
-  setStatus('Your meditation is complete.');
-  $('toggle').hidden = true;
-  $('stop').textContent = 'Done';
+  setStatus('Your meditation is complete. Would you like to write how you feel?');
+  $('controls').hidden = true;
+  $('followup-write').href = `/?meditated=${encodeURIComponent(session.type)}`;
+  $('followup').hidden = false;
+}
+audio.addEventListener('ended', onEnded);
+$('followup-skip').addEventListener('click', () => {
+  endMeditation();
+  showSetup();
 });
 audio.addEventListener('error', () => {
   if (!session) return;
