@@ -18,7 +18,9 @@ function start(req, res) {
   if (!MEDITATION_ENABLED) {
     return res.status(503).json({ ok: false, error: 'Meditations are not set up on this server' });
   }
-  meditationService.create({ id, type, minutes });
+  if (!meditationService.create({ id, type, minutes })) {
+    return res.status(409).json({ ok: false, error: 'Meditation was stopped' });
+  }
   logger.info('meditation.started', { requestId: req.id, type, minutes });
   res.status(201).json({ ok: true });
 }
@@ -32,7 +34,7 @@ function status(req, res) {
 
 /** DELETE /api/meditations/:id */
 function stop(req, res) {
-  meditationService.discard(String(req.params.id));
+  meditationService.cancel(String(req.params.id));
   res.json({ ok: true });
 }
 

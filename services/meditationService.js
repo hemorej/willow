@@ -20,6 +20,7 @@ const LINGER_MS = 15 * 60 * 1000; // kept this long after the expected end, for 
 const seconds = (s) => Math.round(s * BYTES_PER_SECOND);
 
 let current = null; // single user: one session at a time
+const cancelled = new Set(); // stopped ids, possibly before their POST arrived
 
 /** Copy as much of `data` as fits and wake anyone waiting for it. */
 function append(session, data) {
@@ -155,8 +156,16 @@ function discard(id) {
   current = null;
 }
 
+/** Stop a session for good, even one that hasn't been created yet. */
+function cancel(id) {
+  cancelled.add(id);
+  if (cancelled.size > 100) cancelled.delete(cancelled.values().next().value);
+  discard(id);
+}
+
 /** Start a new session, replacing any other, and generate it in the background. */
 function create({ id, type, minutes }) {
+  if (cancelled.has(id)) return null; // leave any newer session alone
   discard();
   const session = {
     id,
@@ -181,4 +190,4 @@ function get(id) {
   return current && current.id === id ? current : null;
 }
 
-module.exports = { create, get, discard };
+module.exports = { create, get, cancel };
