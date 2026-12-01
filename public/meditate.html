@@ -336,7 +336,7 @@ function onEnded() {
 }
 audio.addEventListener('ended', onEnded);
 $('followup-skip').addEventListener('click', () => {
-  endMeditation();
+  stopMeditation();
   showSetup();
 });
 audio.addEventListener('error', () => {
