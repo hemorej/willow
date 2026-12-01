@@ -238,7 +238,11 @@ function begin() {
   setStatus('Settle in. Your meditation is being prepared.');
 
   api('POST', '/api/meditations', { id, type, minutes }).then(async (r) => {
-    if (r.ok || session !== mine) return;
+    if (session !== mine) {
+      if (r.ok) api('DELETE', `/api/meditations/${id}`).catch(() => {});
+      return;
+    }
+    if (r.ok) return;
     const d = await r.json().catch(() => ({}));
     showSetup(d.error || 'Could not start the meditation.');
     if (r.status === 403) loadToken();
