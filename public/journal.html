@@ -53,7 +53,10 @@
       <div class="title-block">
         <a class="text-link" href="/">← Write</a>
       </div>
-      <button class="gratitude-filter-toggle" id="gratitude-filter-toggle" type="button" aria-pressed="false" title="Show gratitude entries only"></button>
+      <div class="log-filters">
+        <button class="log-filter-toggle" id="gratitude-filter-toggle" type="button" aria-pressed="false" title="Show gratitude entries only"></button>
+        <button class="log-filter-toggle" id="meditation-filter-toggle" type="button" aria-pressed="false" title="Show post-meditation entries only"></button>
+      </div>
     </div>
 
     <div id="log-body">
@@ -362,7 +365,7 @@
     const DAYS_PER_PAGE = 5;
     let allEntries = [];
     let page = 0;
-    let gratitudeOnly = false;
+    let activeFilter = null; // a key of FILTERS, or null for all entries
 
     // Entries arrive sorted by date desc, order desc — group in that order.
     function groupByDate(entries) {
@@ -383,19 +386,39 @@
     const pagerPrev = document.getElementById('pager-prev');
     const pagerNext = document.getElementById('pager-next');
 
-    const gratitudeFilterToggle = document.getElementById('gratitude-filter-toggle');
-    gratitudeFilterToggle.innerHTML = sproutSvg(16);
-    gratitudeFilterToggle.addEventListener('click', () => {
-      gratitudeOnly = !gratitudeOnly;
-      gratitudeFilterToggle.classList.toggle('on', gratitudeOnly);
-      gratitudeFilterToggle.setAttribute('aria-pressed', String(gratitudeOnly));
-      gratitudeFilterToggle.title = gratitudeOnly ? 'Show all entries' : 'Show gratitude entries only';
-      page = 0;
-      renderPage();
+    // One filter at a time: an entry is never both kinds, so combining them shows nothing.
+    const FILTERS = {
+      gratitude: { noun: 'gratitude', icon: sproutSvg(16), matches: (e) => e.gratitude },
+      meditation: { noun: 'post-meditation', icon: lotusGlyphSvg(), matches: (e) => e.meditationType && e.text },
+    };
+
+    function filteredEntries() {
+      return activeFilter ? allEntries.filter(FILTERS[activeFilter].matches) : allEntries;
+    }
+
+    function updateFilterToggles() {
+      Object.entries(FILTERS).forEach(([key, filter]) => {
+        const button = document.getElementById(`${key}-filter-toggle`);
+        const on = key === activeFilter;
+        button.classList.toggle('on', on);
+        button.setAttribute('aria-pressed', String(on));
+        button.title = on ? 'Show all entries' : `Show ${filter.noun} entries only`;
+      });
+    }
+
+    Object.entries(FILTERS).forEach(([key, filter]) => {
+      const button = document.getElementById(`${key}-filter-toggle`);
+      button.innerHTML = filter.icon;
+      button.addEventListener('click', () => {
+        activeFilter = activeFilter === key ? null : key;
+        updateFilterToggles();
+        page = 0;
+        renderPage();
+      });
     });
 
     function renderPage() {
-      const filtered = gratitudeOnly ? allEntries.filter((e) => e.gratitude) : allEntries;
+      const filtered = filteredEntries();
       const groups = groupByDate(filtered);
       const totalPages = Math.max(1, Math.ceil(groups.length / DAYS_PER_PAGE));
       page = Math.min(page, totalPages - 1);
@@ -403,13 +426,13 @@
       const pageGroups = groups.slice(startDay, startDay + DAYS_PER_PAGE);
       const pageItems = pageGroups.flatMap((g) => g.entries);
 
-      if (!filtered.length && gratitudeOnly) {
+      if (!filtered.length && activeFilter) {
         const body = document.getElementById('log-body');
         body.innerHTML = '';
         const wrap = document.createElement('div');
         wrap.className = 'log-empty';
         const p = document.createElement('p');
-        p.textContent = 'No gratitude entries yet.';
+        p.textContent = `No ${FILTERS[activeFilter].noun} entries yet.`;
         wrap.appendChild(p);
         body.appendChild(wrap);
       } else {
@@ -430,7 +453,7 @@
       if (page > 0) { page -= 1; renderPage(); window.scrollTo({ top: 0 }); }
     });
     pagerNext.addEventListener('click', () => {
-      const filtered = gratitudeOnly ? allEntries.filter((e) => e.gratitude) : allEntries;
+      const filtered = filteredEntries();
       const totalPages = Math.max(1, Math.ceil(groupByDate(filtered).length / DAYS_PER_PAGE));
       if (page < totalPages - 1) { page += 1; renderPage(); window.scrollTo({ top: 0 }); }
     });
