@@ -541,15 +541,17 @@ body {
   margin: 0 0 12px;
 }
 
-/* Compact Save beside the title: narrow viewports only (see below). */
-.journal-home .save-compact-btn {
+/* Footer extras for the narrow-viewport Save bar only (see below). */
+.journal-footer .word-count,
+.journal-footer .hide-keyboard-btn {
   display: none;
 }
 
 /* Narrow viewports: the compose screen is pinned to the visible area
    (--app-top / --app-height come from visualViewport in index.html), so the
-   page never scrolls and only the writing area does. Save moves up beside
-   the title so the on-screen keyboard can't cover it. */
+   page never scrolls and only the writing area does. The footer becomes a
+   Save bar pinned to the bottom of that area, so it rides right above the
+   on-screen keyboard and the title gets the full width. */
 @media (max-width: 560px) {
   body.compose-page {
     position: fixed;
@@ -584,9 +586,7 @@ body {
     flex-direction: column;
   }
 
-  /* Save floats top-right so a long title wraps beside and then beneath it. */
   .greeting-row {
-    display: flow-root;
     margin-bottom: 16px;
   }
 
@@ -596,19 +596,6 @@ body {
   .greeting-row .journal-greeting {
     margin: 0;
     font-size: clamp(26px, 7.7vw, 28px);
-    /* Centres the first line on the 44px button at any font size. */
-    padding-top: calc((44px - 1.15em) / 2);
-  }
-
-  .journal-home .save-compact-btn {
-    float: right;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 44px;
-    margin: 0 0 4px 12px;
-    padding: 0 16px;
-    font-size: 14px;
   }
 
   .compose-page .journal-textarea {
@@ -620,7 +607,43 @@ body {
   }
 
   .compose-page .journal-footer {
-    display: none;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+
+  .compose-page .journal-footer .word-count {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .compose-page .save-entry-btn {
+    height: 44px;
+    padding: 0 20px;
+    font-size: 15px;
+  }
+
+  .keyboard-open .compose-page .journal-footer .hide-keyboard-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -10px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .keyboard-open .compose-page .journal-footer .hide-keyboard-btn:hover {
+    background: transparent;
   }
 
   /* Keyboard up: drop the app chrome so the title, Save and the writing
@@ -632,7 +655,7 @@ body {
 
   .keyboard-open .compose-page .container {
     padding-top: 18px;
-    padding-bottom: 12px;
+    padding-bottom: 8px;
   }
 }
 

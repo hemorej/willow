@@ -65,9 +65,6 @@
           </div>
         </div>
         <div class="greeting-row">
-          <button type="button" class="btn save-compact-btn" id="save-btn-compact" disabled>
-            <span>breathe out</span>
-          </button>
           <h1 class="journal-greeting" id="greeting"></h1>
         </div>
 
@@ -80,7 +77,11 @@
         ></textarea>
 
         <div class="journal-footer">
+          <button type="button" class="hide-keyboard-btn" id="hide-keyboard-btn" aria-label="Hide keyboard">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
           <div class="mood-row" id="mood-row"></div>
+          <span class="word-count" id="word-count" aria-live="polite"></span>
           <button class="btn save-entry-btn" id="save-btn" disabled>breathe out</button>
         </div>
       </div>
@@ -285,17 +286,25 @@
     const saveBtn = document.getElementById('save-btn');
     draft.addEventListener('input', updateSaveState);
 
-    // Narrow viewports show a compact Save beside the title instead of the
-    // footer button; it just forwards to the footer button's handler.
-    const saveBtnCompact = document.getElementById('save-btn-compact');
-    saveBtnCompact.addEventListener('click', () => saveBtn.click());
+    // Narrow viewports turn the footer into a bar that sits right above the
+    // on-screen keyboard (the page is pinned to the visible area, see
+    // fitComposeToVisibleArea). Keep the textarea focused when Save is tapped,
+    // so the keyboard doesn't drop and move the bar mid-tap.
+    saveBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    document.getElementById('hide-keyboard-btn').addEventListener('click', () => draft.blur());
+
+    const wordCountEl = document.getElementById('word-count');
+    function updateWordCount() {
+      const n = draft.value.trim().split(/\s+/).filter(Boolean).length;
+      wordCountEl.textContent = n ? `${n} word${n === 1 ? '' : 's'}` : '';
+    }
+    draft.addEventListener('input', updateWordCount);
 
     let isSaving = false;
     let saved = false;
 
     function updateSaveState() {
       saveBtn.disabled = isSaving || !(draft.value.trim() || selectedMood !== null);
-      saveBtnCompact.disabled = saveBtn.disabled;
     }
 
     // Lock the form while a save is in flight, so nothing can start a second
@@ -318,6 +327,7 @@
       document.getElementById('date-eyebrow').textContent =
         now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase();
       draft.value = '';
+      updateWordCount();
       selectedMood = null;
       moodButtons.forEach(b => b.classList.remove('selected'));
       pendingFollowup = null;
@@ -326,7 +336,7 @@
     });
 
     // Narrow viewports: pin the compose screen to the visible area so the
-    // title and Save stay on screen with the keyboard up, and the page itself
+    // title and the Save bar stay on screen with the keyboard up, and the page itself
     // never scrolls (only the writing area does). iOS Safari doesn't shrink
     // the layout viewport for the keyboard, so size from visualViewport.
     (function fitComposeToVisibleArea() {
