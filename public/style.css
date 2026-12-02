@@ -862,7 +862,8 @@ body {
   display: block;
 }
 
-.entry-icon-leaf {
+.entry-icon-leaf,
+.entry-icon-meditation {
   width: .8em;
   margin-right: .22em;
   vertical-align: -.06em;

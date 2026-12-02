@@ -59,6 +59,8 @@ async function initDb() {
 
     ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS gratitude BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS gratitude_tag TEXT;
+    -- Set only on notes written after a guided meditation (holds its type).
+    ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS meditation_type TEXT;
 
     -- Idempotency key from the compose form, so a retried save can't insert twice.
     ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS client_key TEXT;

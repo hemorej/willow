@@ -146,6 +146,17 @@
       return '<svg width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M12 12c0-3 2-5 6-5 0 3-2 5-6 5z"/><path d="M12 14c0-3-2-5-6-5 0 3 2 5 6 5z"/></svg>';
     }
 
+    function lotusGlyphSvg() {
+      return '<svg width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c-2.5 2.5-3.5 5-3.5 7.5S9.8 17.3 12 19c2.2-1.7 3.5-4 3.5-6.5S14.5 7.5 12 5z"/><path d="M12 19c-5 0-8.5-3-9.5-8 3 0 5 1 6.3 2.5"/><path d="M12 19c5 0 8.5-3 9.5-8-3 0-5 1-6.3 2.5"/></svg>';
+    }
+
+    const MEDITATION_NOTE_LABELS = {
+      breathing: 'After a breathing meditation',
+      body: 'After a body anchor meditation',
+      walking: 'After a walking meditation',
+      compassion: 'After a self-compassion meditation',
+    };
+
     function moodGlyphSvg(index) {
       const m = MOODS[index];
       return `<svg width="100%" height="100%" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="18"/><circle cx="14" cy="17" r="2" fill="currentColor" stroke="none"/><circle cx="26" cy="17" r="2" fill="currentColor" stroke="none"/><path d="${m.mouth}"/></svg>`;
@@ -276,6 +287,14 @@
             leaf.title = e.gratitudeTag || 'Grateful for';
             leaf.innerHTML = leafGlyphSvg();
             run.appendChild(leaf);
+          }
+
+          if (e.meditationType && hasText) {
+            const lotus = document.createElement('span');
+            lotus.className = 'entry-icon entry-icon-meditation';
+            lotus.title = MEDITATION_NOTE_LABELS[e.meditationType] || 'After a meditation';
+            lotus.innerHTML = lotusGlyphSvg();
+            run.appendChild(lotus);
           }
 
           if (hasText) {

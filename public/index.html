@@ -171,7 +171,11 @@
       compassion: 'How are you speaking to yourself after that self-compassion practice?'
     };
     const meditated = new URLSearchParams(location.search).get('meditated');
+    // Also tags the saved entry as a post-meditation note (unless it's made a gratitude one).
+    let meditationType = null;
+    const defaultPlaceholder = regularPlaceholder;
     if (Object.hasOwn(MEDITATION_HINTS, meditated)) {
+      meditationType = meditated;
       regularPlaceholder = MEDITATION_HINTS[meditated];
       history.replaceState(null, '', location.pathname);
     }
@@ -331,6 +335,9 @@
       selectedMood = null;
       moodButtons.forEach(b => b.classList.remove('selected'));
       pendingFollowup = null;
+      meditationType = null;
+      regularPlaceholder = defaultPlaceholder;
+      applyGratitudeState();
       clientKey = newClientKey();
       setSaving(false);
     });
@@ -469,6 +476,7 @@
       const entry = {
         clientKey, clientRevision: ++clientRevision, date, text: text || null, mood: selectedMood, gratitude: gratitudeOn,
         gratitudeTag: gratitudeOn ? GRATITUDE_PROMPTS[gratIdx].tag : null,
+        meditationType: gratitudeOn ? null : meditationType,
       };
 
       try {
