@@ -6,6 +6,7 @@
 const crypto = require('crypto');
 const pool = require('../db');
 const journalCrypto = require('../lib/journal-crypto');
+const { TYPES: MEDITATION_TYPES } = require('./meditationPrompts');
 
 const JOURNAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CLIENT_KEY = /^[0-9a-f]{32}$/;
@@ -99,7 +100,7 @@ function isValidDate(date) {
  * updates the one first created, but only if `clientRevision` is newer than
  * what's stored; otherwise the stored entry is returned unchanged.
  *
- * @param {object} body {text, mood 0-4, date, gratitude, gratitudeTag, followupId, followupAnswer, clientKey, clientRevision}
+ * @param {object} body {text, mood 0-4, date, gratitude, gratitudeTag, meditationType, followupId, followupAnswer, clientKey, clientRevision}
  * @returns {Promise<{error: string} | {entry: object}>} `error` for validation failures.
  */
 async function createEntry(body) {
@@ -109,6 +110,10 @@ async function createEntry(body) {
   const gratitude = body.gratitude === true;
   const gratitudeTag = gratitude && typeof body.gratitudeTag === 'string' && GRATITUDE_TAGS.has(body.gratitudeTag)
     ? body.gratitudeTag
+    : null;
+  // A gratitude entry is never also a post-meditation note.
+  const meditationType = !gratitude && typeof body.meditationType === 'string' && Object.hasOwn(MEDITATION_TYPES, body.meditationType)
+    ? body.meditationType
     : null;
   const followupId = Number.isInteger(body.followupId) ? body.followupId : null;
   const followupAnswer = typeof body.followupAnswer === 'string' && body.followupAnswer.trim()
@@ -129,7 +134,7 @@ async function createEntry(body) {
 
   const order = Date.now();
   const id = `journal-${order}-${crypto.randomBytes(4).toString('hex')}`;
-  let record = { id, date, order, text: text || null, mood, gratitude, gratitudeTag };
+  let record = { id, date, order, text: text || null, mood, gratitude, gratitudeTag, meditationType };
 
   // One transaction, so a failed save never leaves the entry stored without
   // its followup answer.
@@ -140,10 +145,10 @@ async function createEntry(body) {
 
     // The unique index makes this atomic, even if both requests are in flight.
     const { rowCount } = await client.query(
-      `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, gratitude, gratitude_tag, data, client_key, client_revision)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, gratitude, gratitude_tag, data, client_key, client_revision, meditation_type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (client_key) DO NOTHING`,
-      [id, date, order, mood, journalCrypto.encryptText(text || null), gratitude, gratitudeTag, journalCrypto.encryptJSON(record), clientKey, clientRevision]
+      [id, date, order, mood, journalCrypto.encryptText(text || null), gratitude, gratitudeTag, journalCrypto.encryptJSON(record), clientKey, clientRevision, meditationType]
     );
 
     // A repeat: keep the original id and order, and apply this attempt only if
@@ -153,9 +158,9 @@ async function createEntry(body) {
       record = { ...record, id: rows[0].id, order: Number(rows[0].entry_order) };
       const updated = await client.query(
         `UPDATE journal_entries
-         SET entry_date = $1, mood = $2, body = $3, gratitude = $4, gratitude_tag = $5, data = $6, client_revision = $7
+         SET entry_date = $1, mood = $2, body = $3, gratitude = $4, gratitude_tag = $5, data = $6, client_revision = $7, meditation_type = $9
          WHERE id = $8 AND client_revision < $7`,
-        [date, mood, journalCrypto.encryptText(record.text), gratitude, gratitudeTag, journalCrypto.encryptJSON(record), clientRevision, record.id]
+        [date, mood, journalCrypto.encryptText(record.text), gratitude, gratitudeTag, journalCrypto.encryptJSON(record), clientRevision, record.id, meditationType]
       );
       if (!updated.rowCount) {
         const stored = await client.query('SELECT data FROM journal_entries WHERE id = $1', [record.id]);
@@ -190,7 +195,7 @@ async function createEntry(body) {
  */
 async function listEntries() {
   const { rows } = await pool.query(
-    `SELECT je.id, je.entry_date, je.entry_order, je.mood, je.body, je.gratitude, je.gratitude_tag,
+    `SELECT je.id, je.entry_date, je.entry_order, je.mood, je.body, je.gratitude, je.gratitude_tag, je.meditation_type,
             jf.theme AS followup_theme, jf.question AS followup_question, jf.answer AS followup_answer
      FROM journal_entries je
      LEFT JOIN journal_followups jf ON jf.entry_id = je.id AND jf.answer IS NOT NULL
@@ -204,6 +209,7 @@ async function listEntries() {
     mood: r.mood,
     gratitude: r.gratitude,
     gratitudeTag: r.gratitude_tag,
+    meditationType: r.meditation_type,
     followupTheme: r.followup_theme || null,
     followupQuestion: r.followup_question || null,
     followupAnswer: journalCrypto.decryptText(r.followup_answer)
