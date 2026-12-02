@@ -744,7 +744,12 @@ body {
   flex-wrap: wrap;
 }
 
-.gratitude-filter-toggle {
+.log-filters {
+  display: flex;
+  gap: 8px;
+}
+
+.log-filter-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -760,16 +765,18 @@ body {
   transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
 
-.gratitude-filter-toggle svg {
+.log-filter-toggle svg {
   display: block;
+  width: 16px;
+  height: 16px;
 }
 
-.gratitude-filter-toggle:hover {
+.log-filter-toggle:hover {
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-.gratitude-filter-toggle.on {
+.log-filter-toggle.on {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
