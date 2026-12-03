@@ -25,9 +25,9 @@ const journalCrypto = require('../lib/journal-crypto');
 const DATA_DIR = path.join(__dirname, '..', 'data_export');
 
 // Maps the exact prompt text found in the CSV exports to the canonical tags in
-// server.js's GRATITUDE_TAGS. Prompts with no clean equivalent (or one-off/
-// malformed rows) are left unmapped — the entry still saves as gratitude:true,
-// gratitudeTag:null, which the log UI renders with a generic "Grateful for" caption.
+// GRATITUDE_TAGS in services/journalService.js. Prompts with no clean equivalent (or one-off/
+// malformed rows) are left unmapped — the entry still saves with entry_type
+// 'gratitude' and a NULL type_tag, which the log UI renders with a generic "Grateful for" caption.
 const PROMPT_TAG_MAP = {
   'What are you looking forward to?': "Something I'm looking forward to",
   'What have you savoured today?': 'Something I savoured',
@@ -120,10 +120,10 @@ async function importGratitudeCsv(file, nextOrder) {
 
     try {
       const { rowCount } = await pool.query(
-        `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, gratitude, gratitude_tag, data)
+        `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, entry_type, type_tag, data)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (id) DO NOTHING`,
-        [id, date, order, null, journalCrypto.encryptText(text || null), true, tag, journalCrypto.encryptJSON(record)]
+        [id, date, order, null, journalCrypto.encryptText(text || null), 'gratitude', tag, journalCrypto.encryptJSON(record)]
       );
       rowCount ? imported++ : skipped++;
     } catch (err) {
@@ -176,10 +176,10 @@ async function importJournalTxt(nextOrder) {
 
     try {
       const { rowCount } = await pool.query(
-        `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, gratitude, gratitude_tag, data)
+        `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, entry_type, type_tag, data)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (id) DO NOTHING`,
-        [id, entry.date, order, null, journalCrypto.encryptText(entry.text), false, null, journalCrypto.encryptJSON(record)]
+        [id, entry.date, order, null, journalCrypto.encryptText(entry.text), 'log', null, journalCrypto.encryptJSON(record)]
       );
       rowCount ? imported++ : skipped++;
     } catch (err) {

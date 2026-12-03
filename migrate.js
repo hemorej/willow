@@ -1,7 +1,7 @@
 // Schema bootstrap, run once at server start (see server.js `start()`).
-// Idempotent: every statement is CREATE TABLE / INDEX / ADD COLUMN ... IF NOT
-// EXISTS, so it doubles as the (forward-only) migration mechanism — add new
-// DDL here rather than maintaining separate migration files.
+// Idempotent: every statement is either IF NOT EXISTS or guarded by a check, so
+// it doubles as the (forward-only) migration mechanism — add new DDL (and any
+// data backfill it needs) here rather than maintaining separate migration files.
 
 const pool = require('./db');
 
@@ -57,10 +57,44 @@ async function initDb() {
     CREATE INDEX IF NOT EXISTS journal_entries_date_order_idx
       ON journal_entries (entry_date DESC, entry_order DESC);
 
-    ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS gratitude BOOLEAN NOT NULL DEFAULT false;
-    ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS gratitude_tag TEXT;
-    -- Set only on notes written after a guided meditation (holds its type).
-    ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS meditation_type TEXT;
+    -- An entry is exactly one type. type_tag holds the gratitude prompt tag
+    -- (NULL if unknown) or the meditation type; a 'log' entry has none.
+    ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS entry_type TEXT NOT NULL DEFAULT 'log'
+      CHECK (entry_type IN ('log', 'gratitude', 'meditation'));
+    ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS type_tag TEXT;
+
+    -- One-time backfill from the gratitude, gratitude_tag and meditation_type
+    -- columns, which are then dropped. Skipped once they are gone. This whole
+    -- query is one transaction, so a failure leaves the old columns in place.
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = current_schema()
+                   AND table_name = 'journal_entries' AND column_name = 'gratitude') THEN
+        -- Older databases may not have these two yet.
+        ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS gratitude_tag TEXT;
+        ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS meditation_type TEXT;
+
+        UPDATE journal_entries SET
+          entry_type = CASE WHEN gratitude THEN 'gratitude' ELSE 'meditation' END,
+          type_tag = CASE WHEN gratitude THEN gratitude_tag ELSE meditation_type END
+        WHERE gratitude OR meditation_type IS NOT NULL;
+
+        ALTER TABLE journal_entries
+          DROP COLUMN gratitude, DROP COLUMN gratitude_tag, DROP COLUMN meditation_type;
+      END IF;
+    END $$;
+
+    -- A log entry has no tag; a meditation note always has one.
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                     WHERE conname = 'journal_entries_type_tag_check'
+                       AND conrelid = 'journal_entries'::regclass) THEN
+        ALTER TABLE journal_entries ADD CONSTRAINT journal_entries_type_tag_check CHECK (
+          (entry_type <> 'log' OR type_tag IS NULL) AND
+          (entry_type <> 'meditation' OR type_tag IS NOT NULL)
+        );
+      END IF;
+    END $$;
 
     -- Idempotency key from the compose form, so a retried save can't insert twice.
     ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS client_key TEXT;
