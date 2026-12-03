@@ -367,17 +367,21 @@ function soundIcon(title) {
   return ICON(match ? match[1] : FALLBACK_ICON);
 }
 
-const loop = new Audio();
-loop.loop = true;
+// Wordless plays through Web Audio: a decoded buffer loops with no gap, which an
+// <audio loop> element can't do.
+let context = null;
+let source = null;
+let buffer = null; // the decoded sound, kept for restarts
+let mode = 'stopped'; // stopped | loading | playing | paused | interrupted
 let sounds = [];
 let chosen = null; // id selected in the list
 let playing = null; // { id, title, url }
-let loopBroken = false;
 let listRequest = 0;
 
 const UNAVAILABLE = 'Sounds aren’t available right now.';
 const SIGNED_OUT = 'You have been signed out. Reload the page to sign in.';
 const INTERRUPTED = 'Playback was interrupted. Press play to continue.';
+const UNPLAYABLE = 'This sound couldn’t be played. Press play to try again.';
 
 /** The playable sounds. Throws with a message fit to show. */
 async function fetchSounds() {
@@ -432,28 +436,127 @@ async function showSounds(message) {
   $('sound-retry').hidden = !note;
 }
 
+function setMode(next, message = '') {
+  mode = next;
+  const on = next === 'playing';
+  $('sound-toggle').textContent = on || next === 'loading' ? 'Pause' : 'Play';
+  $('sound-toggle').disabled = next === 'loading';
+  $('sound-status').textContent = message;
+  setPlaying($('sound-player'), on);
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.playbackState = on ? 'playing' : next === 'stopped' ? 'none' : 'paused';
+  }
+}
+
+/** iOS: "playback" keeps sound going when locked or on silent. */
+function setAudioSession(type) {
+  if (navigator.audioSession) navigator.audioSession.type = type;
+}
+
+function closeContext() {
+  if (!context) return;
+  context.onstatechange = null;
+  context.close().catch(() => {});
+  context = null;
+  source = null;
+}
+
+/** A fresh context; must be called from a tap so the browser lets it start. */
+function openContext() {
+  closeContext();
+  setAudioSession('playback');
+  context = new (window.AudioContext || window.webkitAudioContext)();
+  context.onstatechange = contextChanged;
+  context.resume().catch(() => {});
+}
+
+/** Calls, other apps and the system can stop (or restart) the context. */
+function contextChanged() {
+  if (!source) return;
+  if (context.state === 'running') {
+    if (mode === 'interrupted') setMode('playing');
+  } else if (mode === 'playing') {
+    setMode('interrupted', INTERRUPTED);
+  }
+}
+
 function endSound() {
   if (!playing) return;
   playing = null;
-  unload(loop);
+  buffer = null;
+  closeContext();
+  setAudioSession('auto');
+  setMode('stopped');
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
 }
 
-function playLoop() {
-  loop.play().catch(() => { $('sound-toggle').textContent = 'Play'; });
+/** Skip any digital silence the MP3 decoder leaves at either end (at most 0.1 s). */
+function loopPoints(audioBuffer) {
+  const { length, sampleRate, numberOfChannels } = audioBuffer;
+  const channels = Array.from({ length: numberOfChannels }, (_, i) => audioBuffer.getChannelData(i));
+  const silent = (i) => channels.every((data) => Math.abs(data[i]) < 1e-4);
+  const limit = Math.min(Math.round(sampleRate / 10), Math.floor(length / 4));
+  let start = 0;
+  while (start < limit && silent(start)) start++;
+  let end = length;
+  while (length - end < limit && silent(end - 1)) end--;
+  return [start / sampleRate, end / sampleRate];
 }
 
-/** Load the file afresh and play; used to start and to recover. */
-function startLoop() {
-  loopBroken = false;
-  $('sound-status').textContent = '';
-  loop.src = playing.url;
-  playLoop();
+/** Start (or restart after an interruption), downloading the sound if needed. */
+async function startLoop() {
+  const mine = playing;
+  openContext();
+  const current = context;
+  const stale = () => playing !== mine || context !== current;
+  setMode('loading', buffer ? '' : 'Loading…');
+  try {
+    if (!buffer) {
+      const r = await fetch(mine.url);
+      if (!r.ok) throw new Error('download');
+      const data = await r.arrayBuffer();
+      if (stale()) return;
+      // Callback form: older Safari has no promise here.
+      const decoded = await new Promise((resolve, reject) => {
+        const failed = () => reject(new Error('decode'));
+        // Newer browsers also return a promise, which must not go unhandled.
+        current.decodeAudioData(data, resolve, failed)?.catch(failed);
+      });
+      if (stale()) return;
+      buffer = decoded;
+    }
+  } catch (e) {
+    if (!stale()) loopFailed(e.message === 'decode' ? UNPLAYABLE : INTERRUPTED);
+    return;
+  }
+  const [loopStart, loopEnd] = loopPoints(buffer);
+  source = current.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  source.loopStart = loopStart;
+  source.loopEnd = loopEnd;
+  source.connect(current.destination);
+  source.start(0, loopStart);
+  // If the context isn't running yet, contextChanged() catches up when it is.
+  setMode(current.state === 'running' ? 'playing' : 'interrupted');
+}
+
+function pauseLoop() {
+  if (mode !== 'playing') return;
+  setMode('paused');
+  context.suspend().catch(() => {});
 }
 
 function resumeLoop() {
-  if (!playing) return;
-  if (loopBroken || loop.error) startLoop();
-  else playLoop();
+  if (!playing || mode === 'loading' || mode === 'playing') return;
+  // After an interruption iOS may never revive the old context, so replace it.
+  if (mode !== 'paused' || context.state !== 'suspended') return startLoop();
+  const current = context;
+  setMode('playing');
+  current.resume().catch(() => {});
+  setTimeout(() => {
+    if (context === current && mode === 'playing' && current.state !== 'running') setMode('interrupted', INTERRUPTED);
+  }, 1000);
 }
 
 function beginSound() {
@@ -464,18 +567,15 @@ function beginSound() {
   show('sound-player');
   $('sound-title').textContent = sound.title;
   $('sound-orb').innerHTML = soundIcon(sound.title);
+  buffer = null;
+  lockScreen(sound.title, resumeLoop, pauseLoop);
   startLoop();
-  lockScreen(sound.title, resumeLoop, () => loop.pause());
 }
 
 /** Tell a lost connection apart from a file that has gone from the server. */
-async function loopFailed() {
+async function loopFailed(message) {
   const mine = playing;
-  if (!mine) return;
-  loopBroken = true;
-  setPlaying($('sound-player'), false);
-  $('sound-toggle').textContent = 'Play';
-  $('sound-status').textContent = INTERRUPTED;
+  setMode('interrupted', message);
   let list;
   try {
     list = await fetchSounds();
@@ -502,12 +602,11 @@ $('sound-list').addEventListener('click', (e) => {
 });
 $('sound-begin').addEventListener('click', beginSound);
 $('sound-retry').addEventListener('click', () => showSounds());
-$('sound-toggle').addEventListener('click', () => (loop.paused || loopBroken ? resumeLoop() : loop.pause()));
+$('sound-toggle').addEventListener('click', () => (mode === 'playing' ? pauseLoop() : resumeLoop()));
 $('sound-stop').addEventListener('click', () => { endSound(); showSounds(); });
-loop.addEventListener('playing', () => { $('sound-toggle').textContent = 'Pause'; $('sound-status').textContent = ''; setPlaying($('sound-player'), true); });
-loop.addEventListener('pause', () => { $('sound-toggle').textContent = 'Play'; setPlaying($('sound-player'), false); });
-loop.addEventListener('error', loopFailed);
-window.addEventListener('online', () => { if (loopBroken) resumeLoop(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && mode === 'interrupted' && source) context.resume().catch(() => {});
+});
 
 // --- Screens ----------------------------------------------------------------
 
