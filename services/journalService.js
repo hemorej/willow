@@ -1,7 +1,10 @@
 // Persistence for journal entries and their occasional reflective "followups".
 // Entry text and followup answers are encrypted at rest via lib/journal-crypto
 // (the flat `body` column and the JSONB `data` record both hold ciphertext);
-// `mood`, dates and the gratitude flag stay in the clear for querying.
+// `mood`, dates, `entry_type` and `type_tag` stay in the clear for querying.
+//
+// The table stores a type and its tag; the API and the `data` record express the
+// same thing as `gratitude`, `gratitudeTag` and `meditationType`.
 
 const crypto = require('crypto');
 const pool = require('../db');
@@ -91,6 +94,22 @@ function isValidDate(date) {
   return typeof date === 'string' && JOURNAL_DATE.test(date);
 }
 
+/** API type fields -> `entry_type` / `type_tag` columns. */
+function toTypeColumns({ gratitude, gratitudeTag, meditationType }) {
+  if (gratitude) return { entryType: 'gratitude', typeTag: gratitudeTag };
+  if (meditationType) return { entryType: 'meditation', typeTag: meditationType };
+  return { entryType: 'log', typeTag: null };
+}
+
+/** `entry_type` / `type_tag` columns -> API type fields. */
+function fromTypeColumns(entryType, typeTag) {
+  return {
+    gratitude: entryType === 'gratitude',
+    gratitudeTag: entryType === 'gratitude' ? typeTag : null,
+    meditationType: entryType === 'meditation' ? typeTag : null
+  };
+}
+
 /**
  * Validate and persist a new journal entry, encrypting its text. If a
  * `followupId` is supplied, the matching (still-unanswered) followup row is
@@ -135,6 +154,7 @@ async function createEntry(body) {
   const order = Date.now();
   const id = `journal-${order}-${crypto.randomBytes(4).toString('hex')}`;
   let record = { id, date, order, text: text || null, mood, gratitude, gratitudeTag, meditationType };
+  const { entryType, typeTag } = toTypeColumns(record);
 
   // One transaction, so a failed save never leaves the entry stored without
   // its followup answer.
@@ -145,10 +165,10 @@ async function createEntry(body) {
 
     // The unique index makes this atomic, even if both requests are in flight.
     const { rowCount } = await client.query(
-      `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, gratitude, gratitude_tag, data, client_key, client_revision, meditation_type)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, entry_type, type_tag, data, client_key, client_revision)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (client_key) DO NOTHING`,
-      [id, date, order, mood, journalCrypto.encryptText(text || null), gratitude, gratitudeTag, journalCrypto.encryptJSON(record), clientKey, clientRevision, meditationType]
+      [id, date, order, mood, journalCrypto.encryptText(text || null), entryType, typeTag, journalCrypto.encryptJSON(record), clientKey, clientRevision]
     );
 
     // A repeat: keep the original id and order, and apply this attempt only if
@@ -158,9 +178,9 @@ async function createEntry(body) {
       record = { ...record, id: rows[0].id, order: Number(rows[0].entry_order) };
       const updated = await client.query(
         `UPDATE journal_entries
-         SET entry_date = $1, mood = $2, body = $3, gratitude = $4, gratitude_tag = $5, data = $6, client_revision = $7, meditation_type = $9
+         SET entry_date = $1, mood = $2, body = $3, entry_type = $4, type_tag = $5, data = $6, client_revision = $7
          WHERE id = $8 AND client_revision < $7`,
-        [date, mood, journalCrypto.encryptText(record.text), gratitude, gratitudeTag, journalCrypto.encryptJSON(record), clientRevision, record.id, meditationType]
+        [date, mood, journalCrypto.encryptText(record.text), entryType, typeTag, journalCrypto.encryptJSON(record), clientRevision, record.id]
       );
       if (!updated.rowCount) {
         const stored = await client.query('SELECT data FROM journal_entries WHERE id = $1', [record.id]);
@@ -195,7 +215,7 @@ async function createEntry(body) {
  */
 async function listEntries() {
   const { rows } = await pool.query(
-    `SELECT je.id, je.entry_date, je.entry_order, je.mood, je.body, je.gratitude, je.gratitude_tag, je.meditation_type,
+    `SELECT je.id, je.entry_date, je.entry_order, je.mood, je.body, je.entry_type, je.type_tag,
             jf.theme AS followup_theme, jf.question AS followup_question, jf.answer AS followup_answer
      FROM journal_entries je
      LEFT JOIN journal_followups jf ON jf.entry_id = je.id AND jf.answer IS NOT NULL
@@ -207,9 +227,7 @@ async function listEntries() {
     order: Number(r.entry_order),
     text: journalCrypto.decryptText(r.body),
     mood: r.mood,
-    gratitude: r.gratitude,
-    gratitudeTag: r.gratitude_tag,
-    meditationType: r.meditation_type,
+    ...fromTypeColumns(r.entry_type, r.type_tag),
     followupTheme: r.followup_theme || null,
     followupQuestion: r.followup_question || null,
     followupAnswer: journalCrypto.decryptText(r.followup_answer)
