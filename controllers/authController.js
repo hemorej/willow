@@ -15,7 +15,7 @@ async function login(req, res) {
   try {
     const userId = await authService.verifyCredentials(username, password);
     if (!userId) {
-      logger.warn('auth.login_failed', { requestId: req.id, username });
+      logger.warn('auth.login_failed', { requestId: req.id });
       return res.redirect('/login?error=1');
     }
     // A fresh session id, so one issued before login can't be reused (fixation).

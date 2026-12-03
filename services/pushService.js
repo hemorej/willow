@@ -2,6 +2,8 @@
 // every stored subscription. Inert unless all three VAPID_* env vars are set
 // (PUSH_ENABLED); callers still guard on PUSH_ENABLED before hitting these.
 
+const Sentry = require('@sentry/node');
+const { ping } = require('../lib/heartbeat');
 const webpush = require('web-push');
 const pool = require('../db');
 const {
@@ -185,8 +187,9 @@ function msUntilNext(hour, minute) {
  * @param {string} name log label
  * @param {RegExpExecArray} match parsed "HH:MM"
  * @param {() => Promise<unknown>} job
+ * @param {string} [heartbeatUrl] pinged after each run that doesn't throw
  */
-function scheduleDaily(name, match, job) {
+function scheduleDaily(name, match, job, heartbeatUrl) {
   const hour = Number(match[1]);
   const minute = Number(match[2]);
 
@@ -196,8 +199,10 @@ function scheduleDaily(name, match, job) {
     setTimeout(async () => {
       try {
         await job();
+        await ping(heartbeatUrl);
       } catch (err) {
         logger.error('push.reminder_run_failed', { reminder: name, err: err.message });
+        Sentry.captureException(err);
       }
       scheduleNext();
     }, msUntilNext(hour, minute));
@@ -214,11 +219,11 @@ function scheduleDaily(name, match, job) {
 function scheduleDailyReminder() {
   if (!PUSH_ENABLED) return;
   if (REMINDER_MATCH) {
-    scheduleDaily('gratitude', REMINDER_MATCH, sendDailyReminders);
+    scheduleDaily('gratitude', REMINDER_MATCH, sendDailyReminders, process.env.REMINDER_HEARTBEAT_URL);
     logger.info('push.reminder_scheduled', { reminderTime: REMINDER_TIME });
   }
   if (CHECKIN_REMINDER_MATCH) {
-    scheduleDaily('checkin', CHECKIN_REMINDER_MATCH, sendCheckinReminder);
+    scheduleDaily('checkin', CHECKIN_REMINDER_MATCH, sendCheckinReminder, process.env.CHECKIN_HEARTBEAT_URL);
     logger.info('push.checkin_reminder_scheduled', { reminderTime: CHECKIN_REMINDER_TIME });
   }
 }
