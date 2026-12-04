@@ -1708,6 +1708,24 @@ textarea {
   line-height: 1.5;
 }
 
+/* iOS Safari gives date inputs an intrinsic width that can overflow the card. */
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* iOS Safari zooms the page when focusing a field with text under 16px. */
+@media (max-width: 560px) {
+  textarea,
+  input[type="text"],
+  input[type="datetime-local"] {
+    font-size: 16px;
+  }
+}
+
 textarea:focus,
 input[type="text"]:focus,
 input[type="datetime-local"]:focus {
