@@ -63,7 +63,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `SESSION_SECRET` | Yes (prod) | Cookie signing secret. Random ephemeral value used if unset (sessions lost on restart). |
 | `NODE_ENV` | No | Set to `production` to enable secure (HTTPS-only) session cookies |
 | `PORT` | No | HTTP port (default: 3000) |
-| `SENTRY_DSN` | No | Enables error reporting (errors only; no request context). Unset ⇒ off |
+| `SENTRY_DSN` | No | Enables error reporting and request tracing (timings only; no request context, query values or AI content). Unset ⇒ off |
 | `REMINDER_HEARTBEAT_URL`, `CHECKIN_HEARTBEAT_URL` | No | Pinged after each daily run of the gratitude reminder and the check-in check (both run daily, so set a 1-day heartbeat period). Only when push is enabled |
 | `LOG_LEVEL` | No | Minimum app log level (`silly`…`fatal`, default `info`) |
 | `JOURNAL_ENC_KEY` | No | 32-byte AES-256-GCM key, hex-encoded (64 hex chars). If unset, journal entries, check-ins and CBT records are stored in plaintext. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. |
