@@ -2,6 +2,7 @@
 // held in memory only, filled with speech and silence as it is generated, and
 // forgotten when stopped, replaced or expired. Nothing is stored.
 
+const Sentry = require('@sentry/node');
 const { EventEmitter } = require('events');
 const { BYTES_PER_SECOND, silence } = require('../lib/mp3');
 const { WORDS_PER_SECOND } = require('./meditationPrompts');
@@ -141,6 +142,7 @@ async function generate(session) {
 /** Stop generating and mark the session unplayable; its status stays readable. */
 function fail(session, err) {
   logger.error('meditation.generation_failed', { type: session.type, minutes: session.minutes, err: err.message });
+  Sentry.captureException(err);
   session.state = 'failed';
   session.abort.abort();
   session.events.emit('change');
