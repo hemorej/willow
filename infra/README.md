@@ -14,7 +14,7 @@ everything specific to this app. Facts as of 2026-10-23.
 | Site root | `/home/forge/willow.jerome-arfouche.ca/current/` → `releases/<id>/`, 4 releases kept (Forge setting); nginx proxies everything to `localhost:9090` |
 | Forge site id | `3264110` |
 | Database | local Postgres; role `bdi2user`, database `bdi2db` (the app's former name) |
-| Schedulers | in-process, no cron: the daily push reminder (`REMINDER_TIME`, default 20:00) and the Thursday check-in nudge (`CHECKIN_REMINDER_TIME`, default 09:00), both in **server-local time** — set `TZ` in `.env` to pin it |
+| Schedulers | in-process, no cron: the daily push reminder (`REMINDER_TIME`, default 20:00) and the Thursday check-in nudge (`CHECKIN_REMINDER_TIME`, default 09:00) and the meditation nudge (`MEDITATION_REMINDER_TIME`, default 12:00), all in **server-local time** — set `TZ` in `.env` to pin it |
 | TLS | Let's Encrypt via Forge, renewed Wed 20:39 (`/root/.letsencrypt-renew/3611246`) |
 
 ## Files here

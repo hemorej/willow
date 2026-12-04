@@ -371,6 +371,8 @@ function soundIcon(title) {
 // <audio loop> element can't do.
 let context = null;
 let source = null;
+let gain = null; // volume, for the fade on Stop
+const FADE_SECONDS = 2;
 let buffer = null; // the decoded sound, kept for restarts
 let mode = 'stopped'; // stopped | loading | playing | paused | interrupted
 let sounds = [];
@@ -480,12 +482,31 @@ function contextChanged() {
   }
 }
 
-function endSound() {
+/** Hand the context over to fade out by itself, so the screen can move on at once. */
+function fadeOut() {
+  if (mode !== 'playing') return;
+  const fading = context;
+  fading.onstatechange = null;
+  context = null;
+  source = null;
+  const now = fading.currentTime;
+  gain.gain.setValueAtTime(1, now);
+  gain.gain.linearRampToValueAtTime(0, now + FADE_SECONDS);
+  setTimeout(() => {
+    fading.close().catch(() => {});
+    if (!context) setAudioSession('auto'); // unless another sound has started
+  }, FADE_SECONDS * 1000 + 100);
+}
+
+function endSound({ fade = false } = {}) {
   if (!playing) return;
   playing = null;
   buffer = null;
+  if (fade) fadeOut();
+  // A fading context is no longer ours: it resets the audio session when done.
+  const fading = !context;
   closeContext();
-  setAudioSession('auto');
+  if (!fading) setAudioSession('auto');
   setMode('stopped');
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
 }
@@ -535,7 +556,8 @@ async function startLoop() {
   source.loop = true;
   source.loopStart = loopStart;
   source.loopEnd = loopEnd;
-  source.connect(current.destination);
+  gain = current.createGain();
+  source.connect(gain).connect(current.destination);
   source.start(0, loopStart);
   // If the context isn't running yet, contextChanged() catches up when it is.
   setMode(current.state === 'running' ? 'playing' : 'interrupted');
@@ -603,7 +625,7 @@ $('sound-list').addEventListener('click', (e) => {
 $('sound-begin').addEventListener('click', beginSound);
 $('sound-retry').addEventListener('click', () => showSounds());
 $('sound-toggle').addEventListener('click', () => (mode === 'playing' ? pauseLoop() : resumeLoop()));
-$('sound-stop').addEventListener('click', () => { endSound(); showSounds(); });
+$('sound-stop').addEventListener('click', () => { endSound({ fade: true }); showSounds(); });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && mode === 'interrupted' && source) context.resume().catch(() => {});
 });

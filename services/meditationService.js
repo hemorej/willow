@@ -8,6 +8,7 @@ const { BYTES_PER_SECOND, silence } = require('../lib/mp3');
 const { WORDS_PER_SECOND } = require('./meditationPrompts');
 const { writeScript } = require('./meditationScript');
 const { speak } = require('./meditationVoice');
+const pool = require('../db');
 const { getLogger } = require('../lib/logger');
 
 const logger = getLogger('meditation');
@@ -125,6 +126,9 @@ async function generate(session) {
     append(session, closingAudio);
     append(session, silence(session.audio.length - session.filled));
     session.state = 'ready';
+    // Counts as a meditation for the reminder; a failure here mustn't spoil the session.
+    pool.query("INSERT INTO meditation_events (kind) VALUES ('session')")
+      .catch((err) => logger.error('meditation.record_failed', { err: err.message }));
     logger.info('meditation.generated', {
       type: session.type,
       minutes: session.minutes,

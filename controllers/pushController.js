@@ -49,6 +49,7 @@ async function sendTest(req, res) {
   if (!pushService.PUSH_ENABLED) return res.status(503).json({ error: 'Push is not configured' });
   try {
     if (req.query.checkin === '1') await pushService.sendCheckinReminder({ force: true });
+    else if (req.query.meditation === '1') await pushService.sendMeditationReminder({ force: true });
     else await pushService.sendDailyReminders();
     res.json({ ok: true });
   } catch (err) {

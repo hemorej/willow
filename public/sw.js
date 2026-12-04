@@ -1,5 +1,5 @@
 // Willow service worker — exists solely to receive push events and show
-// the daily reminder notification (and the fortnightly check-in nudge). No caching/offline support is attempted.
+// the daily reminder notification (and the check-in and meditation nudges). No caching/offline support is attempted.
 
 self.addEventListener('push', (event) => {
   let data = {};
@@ -29,16 +29,15 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
-          // Force existing tabs onto the target URL too, not just
-          // new ones — navigate() is same-origin only, safe to ignore if unsupported.
-          if ('navigate' in client) {
-            try {
-              await client.navigate(targetUrl);
-            } catch {
-              // Fall through and just focus the tab as-is.
-            }
+          // Force existing tabs onto the target URL too, not just new ones.
+          // navigate() rejects for tabs this worker doesn't control, so fall
+          // through to a new window rather than focus the wrong page.
+          try {
+            await client.navigate(targetUrl);
+            return client.focus();
+          } catch {
+            break;
           }
-          return client.focus();
         }
       }
       if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
