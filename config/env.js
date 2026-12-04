@@ -42,6 +42,14 @@ if (!CHECKIN_REMINDER_MATCH) {
   logger.warn('config.checkin_reminder_time_invalid', { checkinReminderTime: CHECKIN_REMINDER_TIME });
 }
 
+// The nudge to meditate again (see services/pushService.js) is checked daily
+// at this server-local time.
+const MEDITATION_REMINDER_TIME = process.env.MEDITATION_REMINDER_TIME || '12:00';
+const MEDITATION_REMINDER_MATCH = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(MEDITATION_REMINDER_TIME);
+if (!MEDITATION_REMINDER_MATCH) {
+  logger.warn('config.meditation_reminder_time_invalid', { meditationReminderTime: MEDITATION_REMINDER_TIME });
+}
+
 // Guided meditations need all three; without them the page says it isn't set up.
 // ANTHROPIC_API_KEY is read by the Anthropic SDK itself.
 const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY || '';
@@ -68,5 +76,7 @@ module.exports = {
   REMINDER_TIME,
   REMINDER_MATCH,
   CHECKIN_REMINDER_TIME,
-  CHECKIN_REMINDER_MATCH
+  CHECKIN_REMINDER_MATCH,
+  MEDITATION_REMINDER_TIME,
+  MEDITATION_REMINDER_MATCH
 };

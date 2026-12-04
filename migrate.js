@@ -120,6 +120,14 @@ async function initDb() {
       auth TEXT NOT NULL,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
+
+    -- When guided meditations were prepared ('session') and when the nudge to
+    -- take another was sent ('nudge'). Times only, for the push reminder.
+    CREATE TABLE IF NOT EXISTS meditation_events (
+      id SERIAL PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('session', 'nudge')),
+      happened_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 }
 

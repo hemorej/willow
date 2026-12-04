@@ -14,7 +14,10 @@ const {
   REMINDER_TIME,
   REMINDER_MATCH,
   CHECKIN_REMINDER_TIME,
-  CHECKIN_REMINDER_MATCH
+  CHECKIN_REMINDER_MATCH,
+  MEDITATION_ENABLED,
+  MEDITATION_REMINDER_TIME,
+  MEDITATION_REMINDER_MATCH
 } = require('../config/env');
 const { getLogger } = require('../lib/logger');
 
@@ -125,6 +128,42 @@ async function isCheckinDue(now = new Date()) {
   return now.getTime() - new Date(last).getTime() >= CHECKIN_MIN_GAP_DAYS * 24 * 60 * 60 * 1000;
 }
 
+// Meditation nudge: sent once MEDITATION_GAP_DAYS calendar days have passed
+// since the last meditation, then again at the same interval until there is a
+// new one. Nothing is sent to someone who has never meditated.
+const MEDITATION_GAP_DAYS = 10;
+const MEDITATION_URL = '/meditate.html';
+const MEDITATION_MESSAGES = [
+  'A few quiet minutes are here whenever you like.',
+  'Fancy a gentle pause today?',
+  'Your breath is good company. Care to sit with it a while?',
+  'No rush, no goal. Just a moment to settle.',
+  'It might be a nice day to slow down for a bit.',
+  'How about a little stillness, just for you?'
+];
+
+/**
+ * Whether the last meditation (and the last nudge) are old enough. Post-meditation
+ * notes count too, which covers sessions from before meditation_events existed.
+ * @param {Date} [now] @returns {Promise<boolean>}
+ */
+async function isMeditationReminderDue(now = new Date()) {
+  const { rows } = await pool.query(`
+    SELECT
+      GREATEST(
+        (SELECT MAX(happened_at) FROM meditation_events WHERE kind = 'session'),
+        (SELECT MAX(created_at) FROM journal_entries WHERE entry_type = 'meditation')
+      ) AS meditated,
+      (SELECT MAX(happened_at) FROM meditation_events WHERE kind = 'nudge') AS nudged
+  `);
+  const { meditated, nudged } = rows[0];
+  if (!meditated) return false;
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const latest = nudged && nudged > meditated ? nudged : meditated;
+  // Rounded, as a day across a DST change isn't exactly 24h.
+  return Math.round((day(now) - day(latest)) / (24 * 60 * 60 * 1000)) >= MEDITATION_GAP_DAYS;
+}
+
 /**
  * Send a payload to every stored subscription. Subscriptions the push service
  * reports as gone (404/410) are deleted; other failures are logged and
@@ -171,6 +210,21 @@ async function sendCheckinReminder({ force = false } = {}) {
 }
 
 /**
+ * Send the meditation nudge if one is due (or `force`d, for manual testing).
+ * @param {{force?: boolean}} [opts]
+ * @returns {Promise<boolean>} whether a reminder was sent
+ */
+async function sendMeditationReminder({ force = false } = {}) {
+  if (!force && !(await isMeditationReminderDue())) return false;
+  logger.info('push.meditation_reminder', { forced: force });
+  const body = MEDITATION_MESSAGES[Math.floor(Math.random() * MEDITATION_MESSAGES.length)];
+  await broadcast({ title: 'willow', body, url: MEDITATION_URL });
+  // A forced test send mustn't push back the real schedule.
+  if (!force) await pool.query("INSERT INTO meditation_events (kind) VALUES ('nudge')");
+  return true;
+}
+
+/**
  * Milliseconds from now until the next server-local occurrence of hour:minute
  * (today if still ahead, otherwise tomorrow).
  * @param {number} hour @param {number} minute @returns {number}
@@ -213,7 +267,7 @@ function scheduleDaily(name, match, job, heartbeatUrl) {
 
 /**
  * Start the self-rescheduling reminder timers (called once at boot): the
- * evening gratitude prompt and the morning check-in check. No-op when push is
+ * evening gratitude prompt, the morning check-in check and the meditation check. No-op when push is
  * disabled; each timer is skipped if its time is malformed.
  */
 function scheduleDailyReminder() {
@@ -226,6 +280,10 @@ function scheduleDailyReminder() {
     scheduleDaily('checkin', CHECKIN_REMINDER_MATCH, sendCheckinReminder, process.env.CHECKIN_HEARTBEAT_URL);
     logger.info('push.checkin_reminder_scheduled', { reminderTime: CHECKIN_REMINDER_TIME });
   }
+  if (MEDITATION_ENABLED && MEDITATION_REMINDER_MATCH) {
+    scheduleDaily('meditation', MEDITATION_REMINDER_MATCH, sendMeditationReminder, process.env.MEDITATION_HEARTBEAT_URL);
+    logger.info('push.meditation_reminder_scheduled', { reminderTime: MEDITATION_REMINDER_TIME });
+  }
 }
 
 module.exports = {
@@ -237,5 +295,7 @@ module.exports = {
   sendDailyReminders,
   sendCheckinReminder,
   isCheckinDue,
+  sendMeditationReminder,
+  isMeditationReminderDue,
   scheduleDailyReminder
 };
