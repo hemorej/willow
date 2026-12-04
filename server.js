@@ -80,7 +80,10 @@ async function start() {
   });
 }
 
-start().catch((err) => {
+start().catch(async (err) => {
   logger.error('server.start_failed', { err: err.message });
+  Sentry.captureException(err);
+  // Send the event before the process goes; resolves at once when the SDK is off.
+  await Sentry.flush(2000);
   process.exit(1);
 });

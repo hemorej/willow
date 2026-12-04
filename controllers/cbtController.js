@@ -1,3 +1,4 @@
+const Sentry = require('@sentry/node');
 const cbtService = require('../services/cbtService');
 const { getLogger } = require('../lib/logger');
 
@@ -11,6 +12,7 @@ async function submit(req, res) {
     res.json({ ok: true, filename });
   } catch (err) {
     logger.error('cbt.entry_save_failed', { requestId: req.id, err: err.message });
+    Sentry.captureException(err);
     res.status(500).json({ ok: false, error: 'Failed to save record' });
   }
 }
@@ -22,6 +24,7 @@ async function listEntries(req, res) {
     res.json({ ok: true, entries });
   } catch (err) {
     logger.error('cbt.list_failed', { requestId: req.id, err: err.message });
+    Sentry.captureException(err);
     res.status(500).json({ ok: false, error: 'Failed to read entries' });
   }
 }
@@ -35,6 +38,7 @@ async function getEntry(req, res) {
     res.json({ ok: true, filename: req.params.filename, record: result.record });
   } catch (err) {
     logger.error('cbt.get_failed', { requestId: req.id, err: err.message });
+    Sentry.captureException(err);
     res.status(500).json({ ok: false, error: 'Failed to read entry' });
   }
 }

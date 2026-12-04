@@ -1,3 +1,4 @@
+const Sentry = require('@sentry/node');
 const assessmentService = require('../services/assessmentService');
 const { getLogger } = require('../lib/logger');
 
@@ -20,6 +21,7 @@ async function submitResult(req, res) {
     res.json({ ok: true, id, totalScore });
   } catch (err) {
     logger.error('assessment.result_save_failed', { requestId: req.id, err: err.message });
+    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to save result' });
   }
 }
@@ -31,6 +33,7 @@ async function listResults(req, res) {
     res.json({ results });
   } catch (err) {
     logger.error('assessment.list_failed', { requestId: req.id, err: err.message });
+    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to read results' });
   }
 }
@@ -44,6 +47,7 @@ async function getResult(req, res) {
     res.json(result.data);
   } catch (err) {
     logger.error('assessment.get_failed', { requestId: req.id, err: err.message });
+    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to read result' });
   }
 }
