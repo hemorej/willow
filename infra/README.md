@@ -56,6 +56,9 @@ nothing else does.
 2. `forge_deploy.sh`: `$CREATE_RELEASE()`, strip the token from the remote URL, `pnpm install --frozen-lockfile`,
    link the fonts, `pnpm build`, `$ACTIVATE_RELEASE()`, `sudo supervisorctl restart daemon-910985:daemon-910985_00`.
 
+**Monitoring** is off until `SENTRY_DSN`, `REMINDER_HEARTBEAT_URL` and `CHECKIN_HEARTBEAT_URL` are set in `.env`
+(restart the daemon afterwards). Both heartbeats are pinged daily.
+
 `forge` may run `supervisorctl restart|start|stop|status|update` without a password (`util/infra/droplet.md`).
 
 ## nginx
