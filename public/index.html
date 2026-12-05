@@ -80,7 +80,6 @@
           <button type="button" class="hide-keyboard-btn" id="hide-keyboard-btn" aria-label="Hide keyboard">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
           </button>
-          <div class="mood-row" id="mood-row"></div>
           <span class="word-count" id="word-count" aria-live="polite"></span>
           <button class="btn save-entry-btn" id="save-btn" disabled>breathe out</button>
         </div>
@@ -101,7 +100,6 @@
     </div>
   </div>
 
-  <script src="/moods.js"></script>
   <script src="/gratitude.js"></script>
   <script src="/push.js"></script>
   <script src="/nav.js"></script>
@@ -264,26 +262,6 @@
       history.replaceState(null, '', location.pathname);
     }
 
-    // Mood row
-    let selectedMood = null;
-    const moodRow = document.getElementById('mood-row');
-    const moodButtons = [];
-    MOODS.forEach((m, i) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'mood-btn';
-      btn.setAttribute('aria-label', m.name);
-      btn.title = m.name;
-      btn.innerHTML = moodFaceSvg(i, 30);
-      btn.addEventListener('click', () => {
-        selectedMood = selectedMood === i ? null : i;
-        moodButtons.forEach((b, j) => b.classList.toggle('selected', j === selectedMood));
-        updateSaveState();
-      });
-      moodRow.appendChild(btn);
-      moodButtons.push(btn);
-    });
-
     // Draft textarea (uncontrolled, avoids re-render on every keystroke)
     const draft = document.getElementById('draft');
     draft.placeholder = regularPlaceholder;
@@ -308,7 +286,7 @@
     let saved = false;
 
     function updateSaveState() {
-      saveBtn.disabled = isSaving || !(draft.value.trim() || selectedMood !== null);
+      saveBtn.disabled = isSaving || !draft.value.trim();
     }
 
     // Lock the form while a save is in flight, so nothing can start a second
@@ -317,7 +295,6 @@
       isSaving = saving;
       draft.readOnly = saving;
       gratToggle.disabled = saving;
-      moodButtons.forEach(b => { b.disabled = saving; });
       if (saving) closeGratitudeMenu();
       updateSaveState();
     }
@@ -332,8 +309,6 @@
         now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase();
       draft.value = '';
       updateWordCount();
-      selectedMood = null;
-      moodButtons.forEach(b => b.classList.remove('selected'));
       pendingFollowup = null;
       meditationType = null;
       regularPlaceholder = defaultPlaceholder;
@@ -465,7 +440,7 @@
 
     saveBtn.addEventListener('click', async () => {
       const text = draft.value.trim();
-      if (isSaving || (!text && selectedMood === null)) return;
+      if (isSaving || !text) return;
       setSaving(true);
       saveError.hidden = true;
 
@@ -474,7 +449,7 @@
 
       // Read the whole form now, before any waiting.
       const entry = {
-        clientKey, clientRevision: ++clientRevision, date, text: text || null, mood: selectedMood, gratitude: gratitudeOn,
+        clientKey, clientRevision: ++clientRevision, date, text, gratitude: gratitudeOn,
         gratitudeTag: gratitudeOn ? GRATITUDE_PROMPTS[gratIdx].tag : null,
         meditationType: gratitudeOn ? null : meditationType,
       };

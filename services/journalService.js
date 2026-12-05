@@ -1,7 +1,7 @@
 // Persistence for journal entries and their occasional reflective "followups".
 // Entry text and followup answers are encrypted at rest via lib/journal-crypto
 // (the flat `body` column and the JSONB `data` record both hold ciphertext);
-// `mood`, dates, `entry_type` and `type_tag` stay in the clear for querying.
+// dates, `entry_type` and `type_tag` stay in the clear for querying.
 //
 // The table stores a type and its tag; the API and the `data` record express the
 // same thing as `gratitude`, `gratitudeTag` and `meditationType`.
@@ -119,12 +119,11 @@ function fromTypeColumns(entryType, typeTag) {
  * updates the one first created, but only if `clientRevision` is newer than
  * what's stored; otherwise the stored entry is returned unchanged.
  *
- * @param {object} body {text, mood 0-4, date, gratitude, gratitudeTag, meditationType, followupId, followupAnswer, clientKey, clientRevision}
+ * @param {object} body {text, date, gratitude, gratitudeTag, meditationType, followupId, followupAnswer, clientKey, clientRevision}
  * @returns {Promise<{error: string} | {entry: object}>} `error` for validation failures.
  */
 async function createEntry(body) {
   const text = typeof body.text === 'string' ? body.text.trim() : '';
-  const mood = Number.isInteger(body.mood) && body.mood >= 0 && body.mood <= 4 ? body.mood : null;
   const date = isValidDate(body.date) ? body.date : null;
   const gratitude = body.gratitude === true;
   const gratitudeTag = gratitude && typeof body.gratitudeTag === 'string' && GRATITUDE_TAGS.has(body.gratitudeTag)
@@ -143,7 +142,7 @@ async function createEntry(body) {
   const clientRevision = body.clientRevision ?? 0;
 
   if (!date) return { error: 'A valid date (YYYY-MM-DD) is required' };
-  if (!text && mood === null) return { error: 'Write something or pick a mood' };
+  if (!text) return { error: 'Write something first' };
   if (clientKey !== null && !(typeof clientKey === 'string' && CLIENT_KEY.test(clientKey))) {
     return { error: 'Invalid clientKey' };
   }
@@ -153,7 +152,7 @@ async function createEntry(body) {
 
   const order = Date.now();
   const id = `journal-${order}-${crypto.randomBytes(4).toString('hex')}`;
-  let record = { id, date, order, text: text || null, mood, gratitude, gratitudeTag, meditationType };
+  let record = { id, date, order, text, gratitude, gratitudeTag, meditationType };
   const { entryType, typeTag } = toTypeColumns(record);
 
   // One transaction, so a failed save never leaves the entry stored without
@@ -165,10 +164,10 @@ async function createEntry(body) {
 
     // The unique index makes this atomic, even if both requests are in flight.
     const { rowCount } = await client.query(
-      `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, entry_type, type_tag, data, client_key, client_revision)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `INSERT INTO journal_entries (id, entry_date, entry_order, body, entry_type, type_tag, data, client_key, client_revision)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (client_key) DO NOTHING`,
-      [id, date, order, mood, journalCrypto.encryptText(text || null), entryType, typeTag, journalCrypto.encryptJSON(record), clientKey, clientRevision]
+      [id, date, order, journalCrypto.encryptText(text), entryType, typeTag, journalCrypto.encryptJSON(record), clientKey, clientRevision]
     );
 
     // A repeat: keep the original id and order, and apply this attempt only if
@@ -178,9 +177,9 @@ async function createEntry(body) {
       record = { ...record, id: rows[0].id, order: Number(rows[0].entry_order) };
       const updated = await client.query(
         `UPDATE journal_entries
-         SET entry_date = $1, mood = $2, body = $3, entry_type = $4, type_tag = $5, data = $6, client_revision = $7
-         WHERE id = $8 AND client_revision < $7`,
-        [date, mood, journalCrypto.encryptText(record.text), entryType, typeTag, journalCrypto.encryptJSON(record), clientRevision, record.id]
+         SET entry_date = $1, body = $2, entry_type = $3, type_tag = $4, data = $5, client_revision = $6
+         WHERE id = $7 AND client_revision < $6`,
+        [date, journalCrypto.encryptText(record.text), entryType, typeTag, journalCrypto.encryptJSON(record), clientRevision, record.id]
       );
       if (!updated.rowCount) {
         const stored = await client.query('SELECT data FROM journal_entries WHERE id = $1', [record.id]);
@@ -208,17 +207,18 @@ async function createEntry(body) {
 }
 
 /**
- * All entries, newest-first, with any answered followup joined in and all
+ * All entries that have text, newest-first, with any answered followup joined in and all
  * ciphertext fields decrypted for the client.
  *
  * @returns {Promise<Array<object>>}
  */
 async function listEntries() {
   const { rows } = await pool.query(
-    `SELECT je.id, je.entry_date, je.entry_order, je.mood, je.body, je.entry_type, je.type_tag,
+    `SELECT je.id, je.entry_date, je.entry_order, je.body, je.entry_type, je.type_tag,
             jf.theme AS followup_theme, jf.question AS followup_question, jf.answer AS followup_answer
      FROM journal_entries je
      LEFT JOIN journal_followups jf ON jf.entry_id = je.id AND jf.answer IS NOT NULL
+     WHERE je.body IS NOT NULL
      ORDER BY je.entry_date DESC, je.entry_order DESC`
   );
   return rows.map((r) => ({
@@ -226,7 +226,6 @@ async function listEntries() {
     date: r.entry_date.toISOString().slice(0, 10),
     order: Number(r.entry_order),
     text: journalCrypto.decryptText(r.body),
-    mood: r.mood,
     ...fromTypeColumns(r.entry_type, r.type_tag),
     followupTheme: r.followup_theme || null,
     followupQuestion: r.followup_question || null,

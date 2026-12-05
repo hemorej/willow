@@ -48,7 +48,6 @@ async function initDb() {
       id TEXT PRIMARY KEY,
       entry_date DATE NOT NULL,
       entry_order BIGINT NOT NULL,
-      mood SMALLINT,
       body TEXT,
       data JSONB NOT NULL,
       created_at TIMESTAMPTZ DEFAULT NOW()
@@ -93,6 +92,17 @@ async function initDb() {
           (entry_type <> 'log' OR type_tag IS NULL) AND
           (entry_type <> 'meditation' OR type_tag IS NOT NULL)
         );
+      END IF;
+    END $$;
+
+    -- Drop the retired mood feature's column, and its key in plaintext records.
+    -- Encrypted records can't be edited in SQL; any old value there is unused.
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = current_schema()
+                   AND table_name = 'journal_entries' AND column_name = 'mood') THEN
+        UPDATE journal_entries SET data = data - 'mood' WHERE data ? 'mood';
+        ALTER TABLE journal_entries DROP COLUMN mood;
       END IF;
     END $$;
 

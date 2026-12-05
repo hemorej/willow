@@ -2,7 +2,7 @@
 
 A small, private journaling app with two secondary self-care tools:
 
-- **Journal** — a daily mood check-in and free-writing entry, with a reverse-chronological log of past entries.
+- **Journal** — a daily free-writing entry, with a reverse-chronological log of past entries.
 - **Check-in** — a PHQ-9-based depression self-check (plus four extra items), with the old BDI-II history kept as an archive.
 - **CBT Thought Record** — a guided 14-step cognitive-behavioral therapy exercise.
 
@@ -90,7 +90,7 @@ The server serves `dist/` if it exists, otherwise falls back to `public/` direct
 
 - All routes require an authenticated session. Unauthenticated page requests are redirected to `/login`; `/api/*` requests get a 401.
 - Request handling is layered: `routes/` (paths + per-route middleware) → `controllers/` (validate request, shape response) → `services/` (business logic + SQL). See `CLAUDE.md` for the full map.
-- The home page (`/`) is the journal compose surface (mood check-in + free-writing). `/journal.html` is the reverse-chronological log. The Check-in and CBT are reached from the top-bar nav pills.
+- The home page (`/`) is the journal compose surface (free-writing). `/journal.html` is the reverse-chronological log. The Check-in and CBT are reached from the top-bar nav pills.
 - The check-in quiz (`/quiz.html`) shows one item at a time; answers POST to `/api/results`. `/results.html` charts scores over time.
 - The thought record (`/cbt.html`) walks through 14 steps and saves to `/api/cbt/submit`. Link to `/cbt.html#list` to open the past-entries list directly.
 - If VAPID keys are configured, a toggle in the top bar subscribes the browser to the daily gratitude reminder and the Thursday-morning fortnightly check-in nudge (`services/pushService.js`, in-process schedulers — no cron).

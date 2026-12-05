@@ -174,7 +174,7 @@ body {
   color: var(--accent);
 }
 
-/* Bare <button>; neutralize the global button:hover fill (see .mood-btn). */
+/* Bare <button>; neutralize the global button:hover fill. */
 .push-toggle:hover {
   background: var(--card);
 }
@@ -438,7 +438,7 @@ body {
   color: var(--accent);
 }
 
-/* Bare <button>; neutralize the global button:hover fill (see .mood-btn). */
+/* Bare <button>; neutralize the global button:hover fill. */
 .gratitude-toggle:hover {
   background: transparent;
 }
@@ -486,45 +486,6 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
-}
-
-.mood-row {
-  /* Mood emoji picker hidden from the compose form for now (kept in data/feature). */
-  display: none;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.mood-btn {
-  display: inline-grid;
-  place-items: center;
-  background: transparent;
-  border: 1px solid transparent;
-  padding: 5px;
-  cursor: pointer;
-  color: var(--muted);
-  border-radius: 999px;
-  transition: background .15s ease, border-color .15s ease, color .15s ease;
-}
-
-.mood-btn svg {
-  display: block;
-}
-
-.mood-btn.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-/* Mood buttons are bare <button> elements; neutralize the global
-   button:hover background so hovering doesn't fill them solid. */
-.mood-btn:hover {
-  background: transparent;
-}
-
-.mood-btn.selected:hover {
-  background: var(--accent-soft);
 }
 
 .save-entry-btn {
@@ -877,11 +838,6 @@ body {
   color: var(--accent);
 }
 
-.entry-icon-mood {
-  /* Mood emoji hidden from the log view for now (kept in data/feature). */
-  display: none;
-}
-
 .entry-icon-followup {
   width: .75em;
   margin-left: .2em;
@@ -1161,7 +1117,7 @@ button[hidden], .btn[hidden] {
 .meditate-step:disabled { opacity: .4; cursor: default; }
 .meditate-stop { padding: 11px 22px; border-radius: 11px; }
 
-/* Bare <button>s: neutralize the global button:hover fill (see .mood-btn). */
+/* Bare <button>s: neutralize the global button:hover fill. */
 .meditate-type:hover,
 .meditate-step:hover,
 .meditate-stop:hover { background: var(--card); border-color: var(--accent); }

@@ -70,7 +70,6 @@
     </div>
   </div>
 
-  <script src="/moods.js"></script>
   <script src="/gratitude.js"></script>
   <script src="/nav.js"></script>
   <script>
@@ -159,11 +158,6 @@
       walking: 'After a walking meditation',
       compassion: 'After a self-compassion meditation',
     };
-
-    function moodGlyphSvg(index) {
-      const m = MOODS[index];
-      return `<svg width="100%" height="100%" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="18"/><circle cx="14" cy="17" r="2" fill="currentColor" stroke="none"/><circle cx="26" cy="17" r="2" fill="currentColor" stroke="none"/><path d="${m.mouth}"/></svg>`;
-    }
 
     function sunGlyphSvg() {
       return '<svg width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8L6 18M18 6l1.8-1.8"/></svg>';
@@ -259,32 +253,22 @@
         const prose = document.createElement('p');
         prose.className = 'day-prose';
 
-        const visible = group.entries.filter((e) => {
-          const hasMood = e.mood !== null && e.mood !== undefined;
-          const hasText = e.text && String(e.text).trim();
-          return hasText || hasMood;
-        });
-
-        if (visible.length) {
-          const sun = document.createElement('span');
-          sun.className = 'day-bookend day-bookend-sun';
-          sun.innerHTML = sunGlyphSvg();
-          prose.appendChild(sun);
-        }
+        const sun = document.createElement('span');
+        sun.className = 'day-bookend day-bookend-sun';
+        sun.innerHTML = sunGlyphSvg();
+        prose.appendChild(sun);
 
         // Reversed so entries read chronologically (earliest first, latest last)
         // within the day, even though the API returns newest-first overall.
-        const chronological = visible.slice().reverse();
+        const chronological = group.entries.slice().reverse();
 
         chronological.forEach((e, i) => {
-          const hasMood = e.mood !== null && e.mood !== undefined;
-          const hasText = e.text && String(e.text).trim();
           const hasFollowup = e.followupAnswer && String(e.followupAnswer).trim();
 
           const run = document.createElement('span');
           run.className = 'entry-run';
 
-          if (e.gratitude && hasText) {
+          if (e.gratitude) {
             const leaf = document.createElement('span');
             leaf.className = 'entry-icon entry-icon-leaf';
             leaf.title = e.gratitudeTag || 'Grateful for';
@@ -292,7 +276,7 @@
             run.appendChild(leaf);
           }
 
-          if (e.meditationType && hasText) {
+          if (e.meditationType) {
             const lotus = document.createElement('span');
             lotus.className = 'entry-icon entry-icon-meditation';
             lotus.title = MEDITATION_NOTE_LABELS[e.meditationType] || 'After a meditation';
@@ -300,22 +284,12 @@
             run.appendChild(lotus);
           }
 
-          if (hasText) {
-            const textEl = document.createElement('span');
-            textEl.className = 'entry-text-inline';
-            textEl.textContent = e.text.trim();
-            textEl.tabIndex = 0;
-            textEl.addEventListener('click', () => startEdit(run, textEl, e));
-            run.appendChild(textEl);
-          }
-
-          if (hasMood) {
-            const face = document.createElement('span');
-            face.className = 'entry-icon entry-icon-mood';
-            face.title = MOODS[e.mood].name;
-            face.innerHTML = moodGlyphSvg(e.mood);
-            run.appendChild(face);
-          }
+          const textEl = document.createElement('span');
+          textEl.className = 'entry-text-inline';
+          textEl.textContent = e.text.trim();
+          textEl.tabIndex = 0;
+          textEl.addEventListener('click', () => startEdit(run, textEl, e));
+          run.appendChild(textEl);
 
           if (hasFollowup) {
             const item = document.createElement('span');
@@ -349,12 +323,10 @@
           }
         });
 
-        if (visible.length) {
-          const moon = document.createElement('span');
-          moon.className = 'day-bookend day-bookend-moon';
-          moon.innerHTML = moonGlyphSvg();
-          prose.appendChild(moon);
-        }
+        const moon = document.createElement('span');
+        moon.className = 'day-bookend day-bookend-moon';
+        moon.innerHTML = moonGlyphSvg();
+        prose.appendChild(moon);
 
         row.appendChild(dateCol);
         row.appendChild(prose);
@@ -389,7 +361,7 @@
     // One filter at a time: an entry is never both kinds, so combining them shows nothing.
     const FILTERS = {
       gratitude: { noun: 'gratitude', icon: sproutSvg(16), matches: (e) => e.gratitude },
-      meditation: { noun: 'post-meditation', icon: lotusGlyphSvg(), matches: (e) => e.meditationType && e.text },
+      meditation: { noun: 'post-meditation', icon: lotusGlyphSvg(), matches: (e) => e.meditationType },
     };
 
     function filteredEntries() {

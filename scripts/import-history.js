@@ -116,14 +116,14 @@ async function importGratitudeCsv(file, nextOrder) {
 
     const order = nextOrder(date, hh, mm);
     const id = makeId(file, date, row[1], text);
-    const record = { id, date, order, text: text || null, mood: null, gratitude: true, gratitudeTag: tag };
+    const record = { id, date, order, text: text || null, gratitude: true, gratitudeTag: tag };
 
     try {
       const { rowCount } = await pool.query(
-        `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, entry_type, type_tag, data)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO journal_entries (id, entry_date, entry_order, body, entry_type, type_tag, data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (id) DO NOTHING`,
-        [id, date, order, null, journalCrypto.encryptText(text || null), 'gratitude', tag, journalCrypto.encryptJSON(record)]
+        [id, date, order, journalCrypto.encryptText(text || null), 'gratitude', tag, journalCrypto.encryptJSON(record)]
       );
       rowCount ? imported++ : skipped++;
     } catch (err) {
@@ -172,14 +172,14 @@ async function importJournalTxt(nextOrder) {
     const order = nextOrder(entry.date, entry.hh, entry.mm);
     const timeStr = `${String(entry.hh).padStart(2, '0')}:${String(entry.mm).padStart(2, '0')}`;
     const id = makeId('journal_export.txt', entry.date, timeStr, entry.text);
-    const record = { id, date: entry.date, order, text: entry.text, mood: null, gratitude: false, gratitudeTag: null };
+    const record = { id, date: entry.date, order, text: entry.text, gratitude: false, gratitudeTag: null };
 
     try {
       const { rowCount } = await pool.query(
-        `INSERT INTO journal_entries (id, entry_date, entry_order, mood, body, entry_type, type_tag, data)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO journal_entries (id, entry_date, entry_order, body, entry_type, type_tag, data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (id) DO NOTHING`,
-        [id, entry.date, order, null, journalCrypto.encryptText(entry.text), 'log', null, journalCrypto.encryptJSON(record)]
+        [id, entry.date, order, journalCrypto.encryptText(entry.text), 'log', null, journalCrypto.encryptJSON(record)]
       );
       rowCount ? imported++ : skipped++;
     } catch (err) {
