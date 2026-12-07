@@ -151,7 +151,8 @@ willow/
 │   └── backfill-encrypt.js         # encrypt pre-encryption plaintext rows in place
 ├── infra/
 │   ├── README.md          # how production is set up (read this first)
-│   ├── forge_deploy.sh    # deployment script for Forge hosting
+│   ├── deploy.conf        # per-app settings for the droplet's deploy script (links, daemon, port)
+│   ├── secrets.list       # keys the DigitalOcean secret `willow` must hold
 │   ├── nginx.conf         # nginx reverse-proxy config (all traffic → Express)
 │   ├── supervisord.conf   # process manager config
 │   ├── postgres.sql       # one-time role/database grants
@@ -160,14 +161,19 @@ willow/
                            # quiz.html, results.html, cbt.html, shared JS modules, sw.js
 ```
 
-## Deployment (Forge)
+## Deployment
 
-Set `DATABASE_URL`, `SESSION_SECRET`, and `NODE_ENV=production` in Forge's environment panel. They are passed automatically to the supervised process.
+Every push to `main` runs `.github/workflows/deploy.yml`: it builds on the runner, renders `.env` from the
+DigitalOcean secret `willow` (keys in `infra/secrets.list`) and ships the release over SSH to the droplet's `deploy`
+script, which swaps `current`, restarts the daemon and rolls back if the site doesn't answer. To change a secret:
+`doctl secrets set willow --region tor1 --value KEY=value`, then run the Deploy workflow (Actions → Run workflow).
+Details: `infra/README.md`.
 
 After the first deploy, SSH in and run:
 
 ```bash
-cd /home/forge/willow.jerome-arfouche.ca/current
-DATABASE_URL=... pnpm run create-user
-DATABASE_URL=... pnpm run import   # only if migrating from the old file-based store
+cd /home/forge/willow/current
+set -a; source ../.env; set +a
+node scripts/create-user.js
+node scripts/import.js   # only if migrating from the old file-based store
 ```
