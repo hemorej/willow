@@ -12,7 +12,7 @@ const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const pool = require('./db');
 const { initDb } = require('./migrate');
-const { PORT, STATIC_DIR, SESSION_SECRET } = require('./config/env');
+const { HOST, PORT, STATIC_DIR, SESSION_SECRET } = require('./config/env');
 const { globalLimiter } = require('./middleware/rateLimit');
 const { requireAuth } = require('./middleware/auth');
 const { requestLog } = require('./middleware/requestLog');
@@ -75,8 +75,8 @@ Sentry.setupExpressErrorHandler(app);
 async function start() {
   await initDb();
   scheduleDailyReminder();
-  app.listen(PORT, () => {
-    logger.info('server.start', { port: PORT });
+  app.listen(PORT, HOST, () => {
+    logger.info('server.start', { port: PORT, host: HOST });
   });
 }
 

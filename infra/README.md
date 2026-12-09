@@ -11,7 +11,7 @@ everything specific to this app. Facts as of 2026-10-23.
 | Domain | `willow.jerome-arfouche.ca` (port 80 → https; `www.` redirects to the apex) |
 | Stack | Express (`node server.js`) behind nginx; frontend built with `pnpm build`; PostgreSQL |
 | Process | supervisor program `daemon-910985`, `user=forge`, **port 9090**, log `/home/forge/.forge/daemon-910985.log` |
-| Site root | `/home/forge/willow/current/` → `releases/<id>/`, 4 releases kept; nginx proxies everything to `localhost:9090` |
+| Site root | `/home/forge/willow/current/` → `releases/<id>/`, 4 releases kept; nginx proxies everything to `127.0.0.1:9090` |
 | Database | local Postgres; role `bdi2user`, database `bdi2db` (the app's former name) |
 | Schedulers | in-process, no cron: the daily push reminder (`REMINDER_TIME`, default 20:00) and the Thursday check-in nudge (`CHECKIN_REMINDER_TIME`, default 09:00) and the meditation nudge (`MEDITATION_REMINDER_TIME`, default 12:00), all in **server-local time** — set `TZ` in `.env` to pin it |
 | TLS | Let's Encrypt via certbot (webroot `/home/forge/.letsencrypt`), renewed by `certbot.timer`; certificate in `/etc/letsencrypt/live/willow.jerome-arfouche.ca/` |
@@ -66,7 +66,7 @@ offline copy of the DO secret `willow` (DO keeps 5 versions and restores a delet
 
 ## nginx
 
-`nginx.conf` is self-contained (no Forge includes). It proxies `/` to `localhost:9090` (the Express app owns the auth
+`nginx.conf` is self-contained (no Forge includes). It proxies `/` to `127.0.0.1:9090` (the Express app owns the auth
 gate), blocks `*.map`, and keeps two app-specific scanner rules local (`/js/`, `/assets/js/`, `/static/` and
 `secrets.json`-style probes → 444). Shared pieces come from `~/Code/util/infra/nginx/`
 (`snippets/bot-mitigation.conf`, `snippets/http-redirect.conf`, the `willow_api` zone — commented out). The error log
