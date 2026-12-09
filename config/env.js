@@ -11,6 +11,8 @@ const { getLogger } = require('../lib/logger');
 const logger = getLogger('config');
 
 const PORT = process.env.PORT || 3000;
+// Unset (local dev) listens on every interface; production sets 127.0.0.1 so only nginx can connect.
+const HOST = process.env.HOST || undefined;
 
 // Serve the built, content-hashed assets from dist/ when present (production),
 // otherwise the raw sources in public/ (local dev with no build step).
@@ -66,6 +68,7 @@ module.exports = {
   ELEVENLABS_API_KEY,
   ELEVENLABS_VOICE_ID,
   MEDITATION_ENABLED,
+  HOST,
   PORT,
   STATIC_DIR,
   SESSION_SECRET,
