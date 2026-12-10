@@ -12,8 +12,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'willow';
   const options = {
     body: data.body || 'Time for your daily check-in.',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: '/icon-192.png?v=2',
+    badge: '/icon-192.png?v=2',
     // Same-origin paths only; anything else falls back to the journal page.
     data: { url: typeof data.url === 'string' && /^\/(?!\/)/.test(data.url) ? data.url : '/?gratitude=1' }
   };
