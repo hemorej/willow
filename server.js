@@ -3,8 +3,6 @@
 // runs the schema bootstrap and arms the daily push reminder before listening.
 
 require('dotenv').config({ quiet: true });
-require('./instrument'); // error reporting; must load before express
-const Sentry = require('@sentry/node');
 
 const express = require('express');
 const path = require('path');
@@ -68,9 +66,6 @@ app.get('/login', (_req, res) => res.sendFile(path.join(STATIC_DIR, 'login.html'
 
 app.use(routes);
 
-// After all routes; reports unhandled errors, then falls through to Express's default handler.
-Sentry.setupExpressErrorHandler(app);
-
 /** Bootstrap schema, arm the reminder scheduler, then start listening. */
 async function start() {
   await initDb();
@@ -80,10 +75,7 @@ async function start() {
   });
 }
 
-start().catch(async (err) => {
+start().catch((err) => {
   logger.error('server.start_failed', { err: err.message });
-  Sentry.captureException(err);
-  // Send the event before the process goes; resolves at once when the SDK is off.
-  await Sentry.flush(2000);
   process.exit(1);
 });

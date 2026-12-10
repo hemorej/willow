@@ -1,4 +1,3 @@
-const Sentry = require('@sentry/node');
 const journalService = require('../services/journalService');
 const { getLogger } = require('../lib/logger');
 
@@ -13,7 +12,6 @@ async function createEntry(req, res) {
     res.json({ ok: true, entry: result.entry });
   } catch (err) {
     logger.error('journal.entry_save_failed', { requestId: req.id, err: err.message });
-    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to save entry' });
   }
 }
@@ -25,7 +23,6 @@ async function listEntries(req, res) {
     res.json({ ok: true, entries });
   } catch (err) {
     logger.error('journal.list_failed', { requestId: req.id, err: err.message });
-    Sentry.captureException(err);
     res.status(500).json({ ok: false, error: 'Failed to read entries' });
   }
 }
@@ -43,7 +40,6 @@ async function updateEntry(req, res) {
     res.json({ ok: true, text: result.text });
   } catch (err) {
     logger.error('journal.entry_update_failed', { requestId: req.id, err: err.message });
-    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to update entry' });
   }
 }
@@ -56,7 +52,6 @@ async function followupCheck(req, res) {
     res.json(result);
   } catch (err) {
     logger.error('journal.followup_check_failed', { requestId: req.id, err: err.message });
-    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to check followup eligibility' });
   }
 }

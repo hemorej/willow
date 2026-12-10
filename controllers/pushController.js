@@ -1,4 +1,3 @@
-const Sentry = require('@sentry/node');
 const pushService = require('../services/pushService');
 const { getLogger } = require('../lib/logger');
 
@@ -22,7 +21,6 @@ async function subscribe(req, res) {
     res.json({ ok: true });
   } catch (err) {
     logger.error('push.subscribe_failed', { requestId: req.id, err: err.message });
-    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to save subscription' });
   }
 }
@@ -37,7 +35,6 @@ async function unsubscribe(req, res) {
     res.json({ ok: true });
   } catch (err) {
     logger.error('push.unsubscribe_failed', { requestId: req.id, err: err.message });
-    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to remove subscription' });
   }
 }
@@ -54,7 +51,6 @@ async function sendTest(req, res) {
     res.json({ ok: true });
   } catch (err) {
     logger.error('push.test_send_failed', { requestId: req.id, err: err.message });
-    Sentry.captureException(err);
     res.status(500).json({ error: 'Failed to send test notification' });
   }
 }

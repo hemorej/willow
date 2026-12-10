@@ -2,7 +2,6 @@
 // every stored subscription. Inert unless all three VAPID_* env vars are set
 // (PUSH_ENABLED); callers still guard on PUSH_ENABLED before hitting these.
 
-const Sentry = require('@sentry/node');
 const { ping } = require('../lib/heartbeat');
 const webpush = require('web-push');
 const pool = require('../db');
@@ -256,7 +255,6 @@ function scheduleDaily(name, match, job, heartbeatUrl) {
         await ping(heartbeatUrl);
       } catch (err) {
         logger.error('push.reminder_run_failed', { reminder: name, err: err.message });
-        Sentry.captureException(err);
       }
       scheduleNext();
     }, msUntilNext(hour, minute));
