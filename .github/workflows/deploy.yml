@@ -43,7 +43,7 @@ jobs:
           pnpm install --frozen-lockfile --prod
           mkdir out
           tar -czf out/release.tar.gz dist config controllers lib middleware routes services scripts public \
-            server.js db.js instrument.js migrate.js package.json pnpm-lock.yaml pnpm-workspace.yaml node_modules
+            server.js db.js migrate.js package.json pnpm-lock.yaml pnpm-workspace.yaml node_modules
 
       - name: Upload release artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

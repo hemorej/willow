@@ -59,8 +59,8 @@ offline copy of the DO secret `willow` (DO keeps 5 versions and restores a delet
    `https://willow…/login` locally and rolls back if that fails. Roll back by hand: `ssh forge@<host> rollback`
    with the deploy key.
 
-**Monitoring** is off until `SENTRY_DSN`, `REMINDER_HEARTBEAT_URL` and `CHECKIN_HEARTBEAT_URL` are set in `.env`
-(restart the daemon afterwards). Both heartbeats are pinged daily.
+**Heartbeats** are off until `REMINDER_HEARTBEAT_URL`, `CHECKIN_HEARTBEAT_URL` and `MEDITATION_HEARTBEAT_URL` are set.
+Each is pinged daily.
 
 `forge` may run `supervisorctl restart|start|stop|status|update` without a password (`util/infra/droplet.md`).
 
@@ -70,7 +70,7 @@ offline copy of the DO secret `willow` (DO keeps 5 versions and restores a delet
 gate), blocks `*.map`, and keeps two app-specific scanner rules local (`/js/`, `/assets/js/`, `/static/` and
 `secrets.json`-style probes → 444). Shared pieces come from `~/Code/util/infra/nginx/`
 (`snippets/bot-mitigation.conf`, `snippets/http-redirect.conf`, the `willow_api` zone — commented out). The error log
-keeps its old name, `/var/log/nginx/3264110-error.log`, because Vector and logrotate match on it.
+keeps its old name, `/var/log/nginx/3264110-error.log`, because logrotate matches on it.
 
 ## TLS (certbot)
 

@@ -1,4 +1,3 @@
-const Sentry = require('@sentry/node');
 const authService = require('../services/authService');
 const { ensureCsrfToken } = require('../middleware/csrf');
 const { getLogger } = require('../lib/logger');
@@ -29,7 +28,6 @@ async function login(req, res) {
     res.redirect(safe);
   } catch (err) {
     logger.error('auth.login_error', { requestId: req.id, err: err.message });
-    Sentry.captureException(err);
     res.redirect('/login?error=1');
   }
 }
