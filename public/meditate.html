@@ -158,11 +158,35 @@ function lockScreen(title, onPlay, onPause) {
   navigator.mediaSession.setActionHandler('pause', onPause);
 }
 
+const FADE_MS = 2000;
+let fade = null;
+
 function endMeditation() {
   if (!session) return;
   clearInterval(poll);
+  clearInterval(fade);
   session = null;
   unload(audio);
+  audio.volume = 1;
+  $('toggle').disabled = false;
+  $('stop').disabled = false;
+}
+
+/** Fade to silence over FADE_MS, then call done. Without sound to fade, call it at once. */
+function fadeOut(done) {
+  if (audio.paused || audio.ended || broken) return done();
+  const startedAt = performance.now();
+  const from = audio.volume;
+  clearInterval(fade);
+  fade = setInterval(() => {
+    const left = 1 - (performance.now() - startedAt) / FADE_MS;
+    if (left > 0) {
+      audio.volume = from * left;
+    } else {
+      clearInterval(fade);
+      done();
+    }
+  }, 50);
 }
 
 /** Stop button or leaving the page section: also tell the server to forget it. */
@@ -269,8 +293,12 @@ $('longer').addEventListener('click', () => { minutes = Math.min(25, minutes + 5
 $('begin').addEventListener('click', begin);
 $('toggle').addEventListener('click', () => (audio.paused || broken ? resume() : audio.pause()));
 $('stop').addEventListener('click', () => {
-  stopMeditation();
-  showSetup();
+  $('toggle').disabled = true;
+  $('stop').disabled = true;
+  fadeOut(() => {
+    stopMeditation();
+    showSetup();
+  });
 });
 
 audio.addEventListener('timeupdate', () => {
