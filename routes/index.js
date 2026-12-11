@@ -12,6 +12,5 @@ router.use(require('./cbtRoutes'));
 router.use(require('./journalRoutes'));
 router.use(require('./pushRoutes'));
 router.use(require('./meditationRoutes'));
-router.use(require('./noiseRoutes'));
 
 module.exports = router;

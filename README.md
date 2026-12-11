@@ -70,7 +70,6 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `JOURNAL_ENC_KEY_PREV` / `JOURNAL_ENC_KEY_PREV_VERSION` | No | Previous key/version, kept only during a rotation so old rows stay readable until `pnpm run rotate-key` has rewrapped them. |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | No | Web Push VAPID keypair + `mailto:` contact. All three required to enable the daily push reminder. Generate with `npx web-push generate-vapid-keys`. |
 | `ANTHROPIC_API_KEY` / `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` | No | All three enable guided meditations (script by Claude, voice by ElevenLabs; both are paid APIs). |
-| `SOUNDS_DIR` | No | Folder holding `sounds.json` and the MP3s for wordless playback (default `./sounds`). See [Wordless sounds](#wordless-sounds). |
 | `REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the daily push reminder. Default `20:00`. Set `TZ` to pin the server timezone. |
 | `CHECKIN_REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the Thursday fortnightly check-in nudge. Default `09:00`. |
 | `MEDITATION_REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the meditation nudge, sent after 10 days without a meditation. Default `12:00`. |
@@ -94,18 +93,6 @@ The server serves `dist/` if it exists, otherwise falls back to `public/` direct
 - The thought record (`/cbt.html`) walks through 14 steps and saves to `/api/cbt/submit`. Link to `/cbt.html#list` to open the past-entries list directly.
 - If VAPID keys are configured, a toggle in the top bar subscribes the browser to the daily gratitude reminder and the Thursday-morning fortnightly check-in nudge (`services/pushService.js`, in-process schedulers — no cron).
 - Guided meditations (`/meditate.html`): pick a type and 5–25 minutes. Claude writes a new script, ElevenLabs voices it, and the server streams it as one MP3 of exactly that length, adding the silences. Held in memory only; nothing is stored.
-
-## Wordless sounds
-
-`/meditate.html` → Wordless plays a chosen sound on repeat. The sounds live in `SOUNDS_DIR`: the MP3s plus a `sounds.json` that sets their titles and order.
-
-```json
-[
-  { "id": "rain", "title": "Rain on leaves", "file": "rain-on-leaves.mp3" }
-]
-```
-
-`id` is unique, lowercase letters, digits and hyphens; `file` is a `.mp3` name in the same folder (no paths). Changes apply on the next visit, without a restart. Entries that are invalid, or whose file is missing, empty or unreadable, are left off the list and logged as `noise.unavailable`.
 
 ## Notes on the check-in
 

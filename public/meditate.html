@@ -49,31 +49,9 @@
     </div>
   </header>
   <main class="card meditate">
-    <section id="choose">
+    <section id="setup">
       <h2>Take a few quiet minutes</h2>
-      <p class="meditate-lede">Follow a gentle voice, or simply listen.</p>
-      <div class="meditate-paths">
-        <a class="meditate-path" href="#meditation">
-          <span class="meditate-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M12 9.5v5"/><path d="M5 19c2-3 4.5-4.5 7-4.5s5 1.5 7 4.5z"/><path d="M7 13.5c2-.5 3-2.5 5-3 2 .5 3 2.5 5 3"/></svg></span>
-          <span class="meditate-path-text">
-            <span class="meditate-path-title">Meditation</span>
-            <span class="meditate-path-note">A guided session, spoken aloud</span>
-          </span>
-        </a>
-        <a class="meditate-path" href="#wordless">
-          <span class="meditate-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4"/><path d="M7 7v10"/><path d="M11 4v16"/><path d="M15 8v8"/><path d="M19 10.5v3"/></svg></span>
-          <span class="meditate-path-text">
-            <span class="meditate-path-title">Wordless</span>
-            <span class="meditate-path-note">Calming sound, no words</span>
-          </span>
-        </a>
-      </div>
-    </section>
-
-    <section id="setup" hidden>
-      <div class="meditate-nav"><a class="meditate-back" href="#"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</a></div>
-      <h2>Meditation</h2>
-      <p class="meditate-lede">Choose a practice and how long you’d like.</p>
+      <p class="meditate-lede">Choose a practice and how long you’d like. A gentle voice will guide you.</p>
       <div class="meditate-types" id="types" role="group" aria-label="Meditation type">
         <button type="button" class="meditate-type" data-type="breathing" aria-pressed="false">Breathing</button>
         <button type="button" class="meditate-type" data-type="body" aria-pressed="false">Body anchor</button>
@@ -100,27 +78,6 @@
       <div class="meditate-controls" id="controls">
         <button type="button" class="btn" id="toggle">Pause</button>
         <button type="button" class="meditate-stop" id="stop">Stop</button>
-      </div>
-    </section>
-
-    <section id="sounds" hidden>
-      <div class="meditate-nav"><a class="meditate-back" href="#"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</a></div>
-      <h2>Wordless</h2>
-      <p class="meditate-lede">Pick a sound. It plays on a loop until you stop it.</p>
-      <p class="meditate-note" id="sounds-note" role="status"></p>
-      <div class="meditate-types" id="sound-list" role="group" aria-label="Sound"></div>
-      <button type="button" class="btn meditate-begin" id="sound-begin" disabled>Begin</button>
-      <button type="button" class="btn meditate-begin" id="sound-retry" hidden>Try again</button>
-    </section>
-
-    <section id="sound-player" hidden>
-      <div class="meditate-orb" id="sound-orb" aria-hidden="true"></div>
-      <h2 id="sound-title"></h2>
-      <p class="meditate-time">Looping</p>
-      <p class="meditate-status" id="sound-status" role="status"></p>
-      <div class="meditate-controls">
-        <button type="button" class="btn" id="sound-toggle">Pause</button>
-        <button type="button" class="meditate-stop" id="sound-stop">Stop</button>
       </div>
     </section>
 
@@ -172,19 +129,18 @@ function api(method, url, body) {
   });
 }
 
-const SCREENS = ['choose', 'setup', 'player', 'sounds', 'sound-player'];
+const SCREENS = ['setup', 'player'];
 
 function show(screen) {
   for (const id of SCREENS) $(id).hidden = id !== screen;
   $('followup').hidden = true;
   $('controls').hidden = false;
-  setPlaying($('player'), false);
-  setPlaying($('sound-player'), false);
+  setPlaying(false);
 }
 
-/** Let the orb breathe only while sound is actually playing. */
-function setPlaying(section, on) {
-  section.classList.toggle('is-playing', on);
+/** Let the orb breathe only while the meditation is actually playing. */
+function setPlaying(on) {
+  $('player').classList.toggle('is-playing', on);
 }
 
 function unload(element) {
@@ -194,7 +150,7 @@ function unload(element) {
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
 }
 
-/** Name the sound on the lock screen and wire its play and pause buttons. */
+/** Name the meditation on the lock screen and wire its play and pause buttons. */
 function lockScreen(title, onPlay, onPause) {
   if (!('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Willow' });
@@ -202,11 +158,35 @@ function lockScreen(title, onPlay, onPause) {
   navigator.mediaSession.setActionHandler('pause', onPause);
 }
 
+const FADE_MS = 2000;
+let fade = null;
+
 function endMeditation() {
   if (!session) return;
   clearInterval(poll);
+  clearInterval(fade);
   session = null;
   unload(audio);
+  audio.volume = 1;
+  $('toggle').disabled = false;
+  $('stop').disabled = false;
+}
+
+/** Fade to silence over FADE_MS, then call done. Without sound to fade, call it at once. */
+function fadeOut(done) {
+  if (audio.paused || audio.ended || broken) return done();
+  const startedAt = performance.now();
+  const from = audio.volume;
+  clearInterval(fade);
+  fade = setInterval(() => {
+    const left = 1 - (performance.now() - startedAt) / FADE_MS;
+    if (left > 0) {
+      audio.volume = from * left;
+    } else {
+      clearInterval(fade);
+      done();
+    }
+  }, 50);
 }
 
 /** Stop button or leaving the page section: also tell the server to forget it. */
@@ -313,8 +293,12 @@ $('longer').addEventListener('click', () => { minutes = Math.min(25, minutes + 5
 $('begin').addEventListener('click', begin);
 $('toggle').addEventListener('click', () => (audio.paused || broken ? resume() : audio.pause()));
 $('stop').addEventListener('click', () => {
-  stopMeditation();
-  showSetup();
+  $('toggle').disabled = true;
+  $('stop').disabled = true;
+  fadeOut(() => {
+    stopMeditation();
+    showSetup();
+  });
 });
 
 audio.addEventListener('timeupdate', () => {
@@ -323,12 +307,12 @@ audio.addEventListener('timeupdate', () => {
   if (audio.currentTime > 0) lastTime = audio.currentTime;
   if (Number.isFinite(audio.duration)) $('time').textContent = `${clock(lastTime)} of ${clock(audio.duration)}`;
 });
-audio.addEventListener('playing', () => { $('toggle').textContent = 'Pause'; setPlaying($('player'), true); check(); });
-audio.addEventListener('pause', () => { $('toggle').textContent = 'Play'; setPlaying($('player'), false); });
+audio.addEventListener('playing', () => { $('toggle').textContent = 'Pause'; setPlaying(true); check(); });
+audio.addEventListener('pause', () => { $('toggle').textContent = 'Play'; setPlaying(false); });
 function onEnded() {
   if (!session) return;
   clearInterval(poll);
-  setPlaying($('player'), false);
+  setPlaying(false);
   setStatus('Your meditation is complete. Would you like to write how you feel?');
   $('controls').hidden = true;
   $('followup-write').href = `/?meditated=${encodeURIComponent(session.type)}`;
@@ -342,304 +326,13 @@ $('followup-skip').addEventListener('click', () => {
 audio.addEventListener('error', () => {
   if (!session) return;
   broken = true;
-  setPlaying($('player'), false);
+  setPlaying(false);
   $('toggle').textContent = 'Play';
   setStatus('Playback was interrupted. Press play to continue.');
   check();
 });
 window.addEventListener('online', () => { if (broken) reload(); });
 
-// --- Wordless ---------------------------------------------------------------
-
-const ICON = (paths) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-const SOUND_ICONS = [
-  [/wave|ocean|sea|surf/, '<path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>'],
-  [/rain|storm|drizzle/, '<path d="M7 15a4.5 4.5 0 1 1 1.2-8.8A5.5 5.5 0 0 1 18.5 8 3.5 3.5 0 0 1 17 15z"/><path d="M8 18.5l-1 2"/><path d="M12 18.5l-1 2"/><path d="M16 18.5l-1 2"/>'],
-  [/rumble|earth|deep|thunder/, '<path d="M2 19l6-9 4 5 3-3 7 7z"/><path d="M2 19h20"/>'],
-  [/lo-?fi|dream|music|ambient/, '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>']
-];
-const FALLBACK_ICON = '<path d="M3 12h2l2-5 3 10 3-12 3 12 2-5h3"/>';
-
-function soundIcon(title) {
-  const match = SOUND_ICONS.find(([pattern]) => pattern.test(title.toLowerCase()));
-  return ICON(match ? match[1] : FALLBACK_ICON);
-}
-
-// Wordless plays through Web Audio: a decoded buffer loops with no gap, which an
-// <audio loop> element can't do.
-let context = null;
-let source = null;
-let gain = null; // volume, for the fade on Stop
-const FADE_SECONDS = 2;
-let buffer = null; // the decoded sound, kept for restarts
-let mode = 'stopped'; // stopped | loading | playing | paused | interrupted
-let sounds = [];
-let chosen = null; // id selected in the list
-let playing = null; // { id, title, url }
-let listRequest = 0;
-
-const UNAVAILABLE = 'Sounds aren’t available right now.';
-const SIGNED_OUT = 'You have been signed out. Reload the page to sign in.';
-const INTERRUPTED = 'Playback was interrupted. Press play to continue.';
-const UNPLAYABLE = 'This sound couldn’t be played. Press play to try again.';
-
-/** The playable sounds. Throws with a message fit to show. */
-async function fetchSounds() {
-  const r = await fetch('/api/noises', { cache: 'no-store' }).catch(() => null);
-  if (r && r.status === 401) throw new Error(SIGNED_OUT);
-  const d = r && r.ok ? await r.json().catch(() => null) : null;
-  if (!d || !Array.isArray(d.sounds)) throw new Error(UNAVAILABLE);
-  return d.sounds;
-}
-
-function renderSounds() {
-  $('sound-list').replaceChildren(...sounds.map((sound) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'meditate-type';
-    button.dataset.id = sound.id;
-    const icon = document.createElement('span');
-    icon.className = 'meditate-icon';
-    icon.innerHTML = soundIcon(sound.title);
-    const label = document.createElement('span');
-    label.textContent = sound.title;
-    button.append(icon, label);
-    button.setAttribute('aria-pressed', String(sound.id === chosen));
-    return button;
-  }));
-  $('sound-begin').disabled = !sounds.some((s) => s.id === chosen);
-}
-
-async function showSounds(message) {
-  const mine = ++listRequest;
-  show('sounds');
-  showError(message || '');
-  sounds = [];
-  renderSounds();
-  $('sounds-note').textContent = 'Loading sounds…';
-  $('sound-begin').hidden = false;
-  $('sound-retry').hidden = true;
-  let note = '';
-  let list = [];
-  try {
-    list = await fetchSounds();
-    if (!list.length) note = UNAVAILABLE;
-  } catch (e) {
-    note = e.message;
-  }
-  // The user may have moved on while this was loading.
-  if (mine !== listRequest || $('sounds').hidden) return;
-  sounds = list;
-  renderSounds();
-  $('sounds-note').textContent = note;
-  $('sound-begin').hidden = Boolean(note);
-  $('sound-retry').hidden = !note;
-}
-
-function setMode(next, message = '') {
-  mode = next;
-  const on = next === 'playing';
-  $('sound-toggle').textContent = on || next === 'loading' ? 'Pause' : 'Play';
-  $('sound-toggle').disabled = next === 'loading';
-  $('sound-status').textContent = message;
-  setPlaying($('sound-player'), on);
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.playbackState = on ? 'playing' : next === 'stopped' ? 'none' : 'paused';
-  }
-}
-
-/** iOS: "playback" keeps sound going when locked or on silent. */
-function setAudioSession(type) {
-  if (navigator.audioSession) navigator.audioSession.type = type;
-}
-
-function closeContext() {
-  if (!context) return;
-  context.onstatechange = null;
-  context.close().catch(() => {});
-  context = null;
-  source = null;
-}
-
-/** A fresh context; must be called from a tap so the browser lets it start. */
-function openContext() {
-  closeContext();
-  setAudioSession('playback');
-  context = new (window.AudioContext || window.webkitAudioContext)();
-  context.onstatechange = contextChanged;
-  context.resume().catch(() => {});
-}
-
-/** Calls, other apps and the system can stop (or restart) the context. */
-function contextChanged() {
-  if (!source) return;
-  if (context.state === 'running') {
-    if (mode === 'interrupted') setMode('playing');
-  } else if (mode === 'playing') {
-    setMode('interrupted', INTERRUPTED);
-  }
-}
-
-/** Hand the context over to fade out by itself, so the screen can move on at once. */
-function fadeOut() {
-  if (mode !== 'playing') return;
-  const fading = context;
-  fading.onstatechange = null;
-  context = null;
-  source = null;
-  const now = fading.currentTime;
-  gain.gain.setValueAtTime(1, now);
-  gain.gain.linearRampToValueAtTime(0, now + FADE_SECONDS);
-  setTimeout(() => {
-    fading.close().catch(() => {});
-    if (!context) setAudioSession('auto'); // unless another sound has started
-  }, FADE_SECONDS * 1000 + 100);
-}
-
-function endSound({ fade = false } = {}) {
-  if (!playing) return;
-  playing = null;
-  buffer = null;
-  if (fade) fadeOut();
-  // A fading context is no longer ours: it resets the audio session when done.
-  const fading = !context;
-  closeContext();
-  if (!fading) setAudioSession('auto');
-  setMode('stopped');
-  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
-}
-
-/** Skip any digital silence the MP3 decoder leaves at either end (at most 0.1 s). */
-function loopPoints(audioBuffer) {
-  const { length, sampleRate, numberOfChannels } = audioBuffer;
-  const channels = Array.from({ length: numberOfChannels }, (_, i) => audioBuffer.getChannelData(i));
-  const silent = (i) => channels.every((data) => Math.abs(data[i]) < 1e-4);
-  const limit = Math.min(Math.round(sampleRate / 10), Math.floor(length / 4));
-  let start = 0;
-  while (start < limit && silent(start)) start++;
-  let end = length;
-  while (length - end < limit && silent(end - 1)) end--;
-  return [start / sampleRate, end / sampleRate];
-}
-
-/** Start (or restart after an interruption), downloading the sound if needed. */
-async function startLoop() {
-  const mine = playing;
-  openContext();
-  const current = context;
-  const stale = () => playing !== mine || context !== current;
-  setMode('loading', buffer ? '' : 'Loading…');
-  try {
-    if (!buffer) {
-      const r = await fetch(mine.url);
-      if (!r.ok) throw new Error('download');
-      const data = await r.arrayBuffer();
-      if (stale()) return;
-      // Callback form: older Safari has no promise here.
-      const decoded = await new Promise((resolve, reject) => {
-        const failed = () => reject(new Error('decode'));
-        // Newer browsers also return a promise, which must not go unhandled.
-        current.decodeAudioData(data, resolve, failed)?.catch(failed);
-      });
-      if (stale()) return;
-      buffer = decoded;
-    }
-  } catch (e) {
-    if (!stale()) loopFailed(e.message === 'decode' ? UNPLAYABLE : INTERRUPTED);
-    return;
-  }
-  const [loopStart, loopEnd] = loopPoints(buffer);
-  source = current.createBufferSource();
-  source.buffer = buffer;
-  source.loop = true;
-  source.loopStart = loopStart;
-  source.loopEnd = loopEnd;
-  gain = current.createGain();
-  source.connect(gain).connect(current.destination);
-  source.start(0, loopStart);
-  // If the context isn't running yet, contextChanged() catches up when it is.
-  setMode(current.state === 'running' ? 'playing' : 'interrupted');
-}
-
-function pauseLoop() {
-  if (mode !== 'playing') return;
-  setMode('paused');
-  context.suspend().catch(() => {});
-}
-
-function resumeLoop() {
-  if (!playing || mode === 'loading' || mode === 'playing') return;
-  // After an interruption iOS may never revive the old context, so replace it.
-  if (mode !== 'paused' || context.state !== 'suspended') return startLoop();
-  const current = context;
-  setMode('playing');
-  current.resume().catch(() => {});
-  setTimeout(() => {
-    if (context === current && mode === 'playing' && current.state !== 'running') setMode('interrupted', INTERRUPTED);
-  }, 1000);
-}
-
-function beginSound() {
-  const sound = sounds.find((s) => s.id === chosen);
-  if (!sound) return;
-  playing = sound;
-  showError('');
-  show('sound-player');
-  $('sound-title').textContent = sound.title;
-  $('sound-orb').innerHTML = soundIcon(sound.title);
-  buffer = null;
-  lockScreen(sound.title, resumeLoop, pauseLoop);
-  startLoop();
-}
-
-/** Tell a lost connection apart from a file that has gone from the server. */
-async function loopFailed(message) {
-  const mine = playing;
-  setMode('interrupted', message);
-  let list;
-  try {
-    list = await fetchSounds();
-  } catch (e) {
-    if (playing === mine && e.message === SIGNED_OUT) $('sound-status').textContent = SIGNED_OUT;
-    return;
-  }
-  if (playing !== mine) return;
-  const current = list.find((s) => s.id === mine.id);
-  if (current) {
-    playing = current; // the file may have been replaced
-    return;
-  }
-  endSound();
-  chosen = null;
-  showSounds('That sound is no longer available.');
-}
-
-$('sound-list').addEventListener('click', (e) => {
-  const button = e.target.closest('[data-id]');
-  if (!button) return;
-  chosen = button.dataset.id;
-  renderSounds();
-});
-$('sound-begin').addEventListener('click', beginSound);
-$('sound-retry').addEventListener('click', () => showSounds());
-$('sound-toggle').addEventListener('click', () => (mode === 'playing' ? pauseLoop() : resumeLoop()));
-$('sound-stop').addEventListener('click', () => { endSound({ fade: true }); showSounds(); });
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && mode === 'interrupted' && source) context.resume().catch(() => {});
-});
-
-// --- Screens ----------------------------------------------------------------
-
-/** Show the section named by the address, stopping whatever was playing. */
-function route() {
-  stopMeditation();
-  endSound();
-  showError('');
-  if (location.hash === '#wordless') return showSounds();
-  show(location.hash === '#meditation' ? 'setup' : 'choose');
-}
-
-window.addEventListener('hashchange', route);
 window.addEventListener('pagehide', () => {
   if (!session) return;
   stopMeditation();
@@ -647,7 +340,6 @@ window.addEventListener('pagehide', () => {
 });
 
 update();
-route();
 loadToken();
 </script>
 </body>

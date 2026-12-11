@@ -1,6 +1,5 @@
 node_modules/
 results/
-/sounds/
 data_export/
 dist/
 .env

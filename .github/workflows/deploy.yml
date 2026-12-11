@@ -36,7 +36,7 @@ jobs:
       - name: Build
         run: pnpm run build
 
-      # public/fonts and sounds/ are linked to the data volume on the droplet (infra/deploy.conf).
+      # public/fonts is linked to the data volume on the droplet (infra/deploy.conf).
       - name: Package release
         run: |
           rm -rf node_modules
