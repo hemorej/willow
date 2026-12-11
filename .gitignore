@@ -6,3 +6,4 @@ dist/
 *.log
 public/fonts
 CLAUDE.md
+.idea/
