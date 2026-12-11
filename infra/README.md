@@ -36,7 +36,6 @@ everything specific to this app. Facts as of 2026-10-23.
   releases/<id>/             dist/ (built assets), server code, production-only node_modules, scripts/
     .env -> ../../.env
     dist/fonts -> /mnt/data-volume/willowfonts
-    sounds -> /mnt/data-volume/sounds      (SOUNDS_DIR=sounds, relative to current/)
 ```
 
 Schema creation runs on every start (`migrate.js`, idempotent), so there's no migrate step in the deploy.
@@ -55,7 +54,7 @@ offline copy of the DO secret `willow` (DO keeps 5 versions and restores a delet
    secret, checks it against `secrets.list`, renders `.env` and pipes the release over SSH to the forced command
    `deploy willow` (key `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, variable `DEPLOY_HOST`, token `DO_SECRETS_TOKEN`).
 2. `/usr/local/bin/deploy` (source `util/infra/deploy/`, settings `deploy.conf`): unpacks into `releases/<ts>`, links
-   `.env`, the fonts and the sounds, swaps `current`, stops the daemon, waits for :9090, starts it, checks
+   `.env` and the fonts, swaps `current`, stops the daemon, waits for :9090, starts it, checks
    `https://willow…/login` locally and rolls back if that fails. Roll back by hand: `ssh forge@<host> rollback`
    with the deploy key.
 
