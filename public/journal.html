@@ -361,8 +361,9 @@
       });
     }
 
-    const TIME_FMT = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-    const TIME_FMT_UTC = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+    const TIME_OPTS = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+    const TIME_FMT = new Intl.DateTimeFormat('en-GB', { ...TIME_OPTS, timeZone: 'America/Montreal' });
+    const TIME_FMT_UTC = new Intl.DateTimeFormat('en-GB', { ...TIME_OPTS, timeZone: 'UTC' });
 
     // Live entries store Date.now(); imported history stores local wall-clock as UTC.
     function entryTime(e) {
