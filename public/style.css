@@ -35,6 +35,7 @@
   --accent-hover: #4c6753;
   --accent-soft: #e7ede6;
   --on-accent: #ffffff;
+  --entry-alt: var(--accent-hover);
 
   --font-head: 'Newsreader', Georgia, serif;
   --font-body: 'Hanken Grotesque', system-ui, -apple-system, sans-serif;
@@ -51,6 +52,7 @@
   --accent-hover: #9dbaa1;
   --accent-soft: #2b312a;
   --on-accent: #191c18;
+  --entry-alt: color-mix(in oklab, var(--text) 55%, var(--accent));
 }
 
 * { box-sizing: border-box; }
@@ -814,7 +816,11 @@ body {
   border-radius: 3px;
   padding: .05em;
   transition: background .15s ease;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
+
+.entry-run-alt { color: var(--entry-alt); }
 
 .entry-run:hover,
 .entry-run.editing {
@@ -858,10 +864,32 @@ body {
 
 .entry-sep {
   color: var(--muted);
-  opacity: .55;
   font-size: .7em;
   vertical-align: .12em;
   margin: 0 .15em;
+  white-space: nowrap;
+}
+
+.entry-sep-dot { opacity: .55; }
+
+.entry-time,
+.entry-sep-time {
+  font: 500 1em/0 var(--font-body);
+  color: var(--muted);
+  letter-spacing: .03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-time {
+  font-size: .5em;
+  vertical-align: .95em;
+  margin-right: .35em;
+}
+
+.entry-sep-time {
+  font-size: .72em;
+  vertical-align: .1em;
+  margin-left: .3em;
 }
 
 .day-bookend {
