@@ -267,6 +267,7 @@
 
           const run = document.createElement('span');
           run.className = 'entry-run';
+          if (i % 2 === 1) run.classList.add('entry-run-alt');
 
           if (e.gratitude) {
             const leaf = document.createElement('span');
@@ -313,13 +314,39 @@
             run.appendChild(item);
           }
 
+          if (i === 0) {
+            const t = entryTime(e);
+            if (t) {
+              const sup = document.createElement('sup');
+              sup.className = 'entry-time';
+              const time = document.createElement('time');
+              time.dateTime = new Date(e.order).toISOString();
+              time.textContent = t;
+              sup.appendChild(time);
+              run.prepend(sup);
+            }
+          }
+
           prose.appendChild(run);
 
           if (i < chronological.length - 1) {
             const sep = document.createElement('span');
             sep.className = 'entry-sep';
-            sep.textContent = ' • ';
+            const dot = document.createElement('span');
+            dot.className = 'entry-sep-dot';
+            dot.textContent = ' • ';
+            sep.appendChild(dot);
+            const next = chronological[i + 1];
+            const nt = entryTime(next);
+            if (nt) {
+              const time = document.createElement('time');
+              time.className = 'entry-sep-time';
+              time.dateTime = new Date(next.order).toISOString();
+              time.textContent = nt;
+              sep.appendChild(time);
+            }
             prose.appendChild(sep);
+            prose.appendChild(document.createTextNode(' '));
           }
         });
 
@@ -332,6 +359,17 @@
         row.appendChild(prose);
         body.appendChild(row);
       });
+    }
+
+    const TIME_OPTS = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+    const TIME_FMT = new Intl.DateTimeFormat('en-GB', { ...TIME_OPTS, timeZone: 'America/Montreal' });
+    const TIME_FMT_UTC = new Intl.DateTimeFormat('en-GB', { ...TIME_OPTS, timeZone: 'UTC' });
+
+    // Live entries store Date.now(); imported history stores local wall-clock as UTC.
+    function entryTime(e) {
+      if (!Number.isFinite(e.order) || e.order <= 0) return '';
+      const fmt = String(e.id).startsWith('journal-hist-') ? TIME_FMT_UTC : TIME_FMT;
+      return fmt.format(new Date(e.order));
     }
 
     const DAYS_PER_PAGE = 5;
