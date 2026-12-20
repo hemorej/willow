@@ -1,4 +1,4 @@
-const PUBLIC_PATHS = new Set(['/login', '/login.html', '/style.css', '/theme.js', '/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/manifest.json', '/robots.txt']);
+const PUBLIC_PATHS = new Set(['/login', '/login.html', '/style.css', '/theme.js', '/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/manifest.json', '/robots.txt', '/humans.txt']);
 
 // style.css and theme.js are content-hashed by scripts/build.js (e.g. style.UCCY7WQF.css) in dist/,
 // so the login page (rendered before authentication) needs them allowed under their hashed names too.
