@@ -56,20 +56,49 @@ const FOLLOWUP_QUESTIONS = {
     'If you could observe your current pain from across the room, what would you notice about yourself?',
     'When you imagine the most accomplished "together" person you know, what struggles do you think they might have?',
     'What is something you judge harshly in yourself that you would not judge in someone else?',
-  ],
-  act_values: [
-    'What discomfort or experience are you avoiding?',
-    'Which version of you would you rather be right now?',
-    'What would acting on your values look like right now, even if it were hard?',
-    'What can you make room for today, alongside difficult feelings?',
-    'Is this a fact or a thought your mind is offering you?',
-    'What do you notice right now if you pause and take a breath?',
-    'Is there a value that felt most alive for you today?',
-    'What is one small step you could take today toward something that matters to you?',
-    "If this struggle weren't in the way, what would you want to be doing with your time?",
-    'What would the wiser, steadier part of you say about how to handle today?'
+    'What would the wiser, steadier part of you say to you today?',
   ]
 };
+
+// The ACT followup: three steps answered one after another, with one prompt
+// picked at random from each.
+const ACT_STEPS = [
+  { // acceptance
+    label: 'Make room',
+    prompts: [
+      'What do you notice when you look at this feeling with curiosity?',
+      'If you gave this feeling a review, what would it say?',
+      'As you breathe into this feeling, what changes?',
+      'What have you been avoiding that you could make a little room for?',
+      'If this feeling had a shape and a color, what would they be?'
+    ]
+  },
+  { // cognitive defusion
+    label: 'Step back',
+    prompts: [
+      'Say the thought out loud. How does it sound?',
+      'What name would you give what you are feeling?',
+      'What would you call the story your mind is telling?',
+      'Is this a fact, or a thought your mind is offering? What tells you so?',
+      'What would you say to thank your mind for this thought?',
+      'Which passenger is speaking up, and what is its name?',
+      'What is Radio Doom & Gloom broadcasting today?',
+      'Picture your thoughts as leaves on a river. What drifts by?'
+    ]
+  },
+  { // committed action
+    label: 'Move toward',
+    prompts: [
+      'What is one small step you could take toward what matters to you?',
+      'Which value can you reach for, even with this discomfort here?',
+      'Which value felt most alive today, and how could you feed it?',
+      'Which version of you would you like to be now, and what would they do?',
+      'If this struggle were not in the way, what would you be doing?',
+      'What stands between you and your values, and how could you make room for it?'
+    ]
+  }
+];
+const ACT_THEME = 'act_steps';
 
 // Standalone reflective statements — shown the same way as the question
 // followups (same eligibility/frequency logic), but as a plain acknowledgment
@@ -79,18 +108,40 @@ const FOLLOWUP_STATEMENTS = [
   'Thoughts are just mental events, not facts',
   'You can observe feelings without being consumed by them',
   'Notice, name, normalize then soothe: offer yourself kindness',
-  'You are here. You are okay. You do not have to escape this.',
-  'Notice, accept, defuse, then move towards a value',
-  'The feelings are difficult, can you let them sit and just observe?',
-  'Can you hold this feeling a little more loosely, without pushing it away?',
-  'Can you thank your mind for that thought, and let it pass through?'
+  'You are here. You are okay. You do not have to escape this.'
 ];
 
-const FOLLOWUP_THEMES = [...Object.keys(FOLLOWUP_QUESTIONS), 'statement'];
+const FOLLOWUP_THEMES = [...Object.keys(FOLLOWUP_QUESTIONS), ACT_THEME, 'statement'];
 
 /** True if `date` is a "YYYY-MM-DD" string (format only, not calendar-validity). */
 function isValidDate(date) {
   return typeof date === 'string' && JOURNAL_DATE.test(date);
+}
+
+const pickRandom = (list) => list[Math.floor(Math.random() * list.length)];
+
+/** An ACT answer is one non-empty string per step; anything else is null. */
+function toStepAnswers(value) {
+  if (!Array.isArray(value) || value.length !== ACT_STEPS.length) return null;
+  if (!value.every((a) => typeof a === 'string' && a.trim())) return null;
+  return value.map((a) => a.trim());
+}
+
+/**
+ * A joined followup row -> API fields. An ACT row holds its prompts as JSON in
+ * `question` and its answers as (encrypted) JSON in `answer`.
+ */
+function fromFollowupColumns(theme, question, answer) {
+  if (theme !== ACT_THEME) {
+    return { followupTheme: theme, followupQuestion: question, followupAnswer: answer, followupSteps: null };
+  }
+  const answers = JSON.parse(answer);
+  return {
+    followupTheme: theme,
+    followupQuestion: null,
+    followupAnswer: null,
+    followupSteps: JSON.parse(question).map((step, i) => ({ ...step, answer: answers[i] }))
+  };
 }
 
 /** API type fields -> `entry_type` / `type_tag` columns. */
@@ -133,9 +184,13 @@ async function createEntry(body) {
     ? body.meditationType
     : null;
   const followupId = Number.isInteger(body.followupId) ? body.followupId : null;
-  const followupAnswer = typeof body.followupAnswer === 'string' && body.followupAnswer.trim()
-    ? body.followupAnswer.trim()
-    : null;
+  // A string for a single question, or an array with one answer per ACT step.
+  const stepAnswers = toStepAnswers(body.followupAnswer);
+  const followupAnswer = stepAnswers
+    ? JSON.stringify(stepAnswers)
+    : typeof body.followupAnswer === 'string' && body.followupAnswer.trim()
+      ? body.followupAnswer.trim()
+      : null;
 
   const clientKey = body.clientKey ?? null;
   const clientRevision = body.clientRevision ?? 0;
@@ -226,9 +281,7 @@ async function listEntries() {
     order: Number(r.entry_order),
     text: journalCrypto.decryptText(r.body),
     ...fromTypeColumns(r.entry_type, r.type_tag),
-    followupTheme: r.followup_theme || null,
-    followupQuestion: r.followup_question || null,
-    followupAnswer: journalCrypto.decryptText(r.followup_answer)
+    ...fromFollowupColumns(r.followup_theme || null, r.followup_question || null, journalCrypto.decryptText(r.followup_answer))
   }));
 }
 
@@ -259,7 +312,7 @@ async function updateEntry(id, text) {
  * have passed since the last one, otherwise a {@link FOLLOWUP_CHANCE} coin flip.
  *
  * @param {string} date "YYYY-MM-DD"
- * @returns {Promise<{error: string} | {show: false} | {show: true, id: number, theme: string, kind: 'question'|'statement', question: string}>}
+ * @returns {Promise<{error: string} | {show: false} | {show: true, id: number, theme: string, kind: 'question'|'statement', question: string} | {show: true, id: number, theme: string, kind: 'steps', steps: {label: string, prompt: string}[]}>}
  */
 async function checkFollowup(date) {
   if (!isValidDate(date)) return { error: 'A valid date (YYYY-MM-DD) is required' };
@@ -280,19 +333,25 @@ async function checkFollowup(date) {
   const show = daysSince >= FOLLOWUP_MIN_GAP_DAYS || Math.random() < FOLLOWUP_CHANCE;
   if (!show) return { show: false };
 
-  // Pick a theme, then a random line from that theme's set. `pool_` is the
-  // candidate array (trailing underscore avoids shadowing the pg `pool`).
-  const theme = FOLLOWUP_THEMES[Math.floor(Math.random() * FOLLOWUP_THEMES.length)];
-  const kind = theme === 'statement' ? 'statement' : 'question';
-  const pool_ = kind === 'statement' ? FOLLOWUP_STATEMENTS : FOLLOWUP_QUESTIONS[theme];
-  const question = pool_[Math.floor(Math.random() * pool_.length)];
+  // Pick a theme, then what to show for it.
+  const theme = pickRandom(FOLLOWUP_THEMES);
+  let kind, question, steps;
+  if (theme === ACT_THEME) {
+    kind = 'steps';
+    steps = ACT_STEPS.map(({ label, prompts }) => ({ label, prompt: pickRandom(prompts) }));
+    question = JSON.stringify(steps);
+  } else {
+    kind = theme === 'statement' ? 'statement' : 'question';
+    question = pickRandom(kind === 'statement' ? FOLLOWUP_STATEMENTS : FOLLOWUP_QUESTIONS[theme]);
+  }
 
   const { rows: inserted } = await pool.query(
     'INSERT INTO journal_followups (shown_date, theme, question) VALUES ($1, $2, $3) RETURNING id',
     [date, theme, question]
   );
 
-  return { show: true, id: inserted[0].id, theme, kind, question };
+  const shown = { show: true, id: inserted[0].id, theme, kind };
+  return steps ? { ...shown, steps } : { ...shown, question };
 }
 
 module.exports = {

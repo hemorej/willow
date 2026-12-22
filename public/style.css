@@ -877,6 +877,14 @@ body {
   box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
 }
 
+.followup-tooltip .followup-tooltip-pair {
+  display: block;
+}
+
+.followup-tooltip .followup-tooltip-pair + .followup-tooltip-pair {
+  margin-top: 10px;
+}
+
 .followup-tooltip .followup-tooltip-question {
   display: block;
   margin-bottom: 4px;

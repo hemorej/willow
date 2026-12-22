@@ -285,8 +285,7 @@
 
     function updateSaveState() {
       if (finishFollowup) {
-        if (!draft.readOnly) saveBtn.textContent = draft.value.trim() ? 'breathe out again' : 'skip';
-        saveBtn.disabled = false;
+        finishFollowup.refresh();
         return;
       }
       saveBtn.disabled = isSaving || !draft.value.trim();
@@ -358,13 +357,15 @@
       update();
     })();
 
-    // Reflective followup, shown in place of the compose form — either a
-    // question (self-compassion / ACT values, answered in the same writing area)
-    // or a standalone statement (the entry stays visible, read-only; no answer
-    // is captured and it never shows in the journal-log footnotes).
+    // Reflective followup, shown in place of the compose form: a question
+    // (self-compassion, answer optional), three ACT steps (each answered), or a
+    // standalone statement (the entry stays visible, read-only; no answer is
+    // captured and it never shows in the journal-log footnotes).
     const composeEl = document.querySelector('.journal-home');
     const gratWrap = document.getElementById('gratitude-wrap');
     const SAVE_LABEL = saveBtn.textContent;
+    const eyebrow = document.getElementById('date-eyebrow');
+    let dateLabel = eyebrow.textContent;
     // The written entry, set aside while the writing area is showing a followup.
     let entryText = null;
 
@@ -379,40 +380,81 @@
       entryText = null;
       composeEl.classList.remove('following-up', 'statement');
       gratWrap.hidden = false;
+      eyebrow.textContent = dateLabel;
       saveBtn.textContent = SAVE_LABEL;
       applyGratitudeState();
       updateWordCount();
     }
 
-    function askFollowup(question, kind) {
+    // Resolves with the answer (null if skipped or a statement), or for ACT
+    // steps, an array with one answer per step.
+    function askFollowup({ kind, question, steps }) {
       return new Promise((resolve) => {
         const isStatement = kind === 'statement';
+        const answers = [];
         entryText = draft.value;
+        dateLabel = eyebrow.textContent;
         composeEl.classList.add('following-up');
         composeEl.classList.toggle('statement', isStatement);
         gratWrap.hidden = true;
-        greetingEl.textContent = question;
-        draft.readOnly = isStatement;
-        if (isStatement) {
-          saveBtn.textContent = 'carry it with me';
-          draft.blur();
-        } else {
-          draft.value = '';
-          draft.placeholder = 'Write as much or as little as you like';
-          draft.focus();
-          updateWordCount();
-        }
         window.addEventListener('beforeunload', warnUnsaved);
 
-        finishFollowup = () => {
-          const answer = isStatement ? null : draft.value.trim() || null;
+        const finish = (answer) => {
           finishFollowup = null;
           window.removeEventListener('beforeunload', warnUnsaved);
           draft.readOnly = true;
           updateSaveState(); // still saving, so this locks the button again
           resolve(answer);
         };
-        updateSaveState();
+
+        function showPrompt(prompt, placeholder) {
+          greetingEl.textContent = prompt;
+          draft.readOnly = false;
+          draft.value = '';
+          draft.placeholder = placeholder;
+          draft.focus();
+          updateWordCount();
+          updateSaveState();
+        }
+
+        function showStep() {
+          const step = steps[answers.length];
+          eyebrow.textContent = `${step.label} · ${answers.length + 1} of ${steps.length}`;
+          showPrompt(step.prompt, 'Write what comes up');
+        }
+
+        if (isStatement) {
+          greetingEl.textContent = question;
+          draft.readOnly = true;
+          draft.blur();
+          saveBtn.textContent = 'carry it with me';
+          finishFollowup = { refresh: () => { saveBtn.disabled = false; }, submit: () => finish(null) };
+          updateSaveState();
+        } else if (kind === 'steps') {
+          finishFollowup = {
+            refresh: () => {
+              saveBtn.textContent = answers.length < steps.length - 1 ? 'next' : 'breathe out again';
+              saveBtn.disabled = !draft.value.trim();
+            },
+            submit: () => {
+              const answer = draft.value.trim();
+              if (!answer) return;
+              answers.push(answer);
+              if (answers.length < steps.length) showStep();
+              else finish(answers);
+            },
+          };
+          showStep();
+        } else {
+          finishFollowup = {
+            refresh: () => {
+              saveBtn.textContent = draft.value.trim() ? 'breathe out again' : 'skip';
+              saveBtn.disabled = false;
+            },
+            submit: () => finish(draft.value.trim() || null),
+          };
+          showPrompt(question, 'Write as much or as little as you like');
+        }
       });
     }
 
@@ -455,12 +497,12 @@
         return;
       }
       if (!check.show) return;
-      const answer = await askFollowup(check.question, check.kind);
+      const answer = await askFollowup(check);
       if (check.kind !== 'statement') pendingFollowup = { followupId: check.id, followupAnswer: answer };
     }
 
     saveBtn.addEventListener('click', async () => {
-      if (finishFollowup) return finishFollowup();
+      if (finishFollowup) return finishFollowup.submit();
       const text = draft.value.trim();
       if (isSaving || !text) return;
       setSaving(true);

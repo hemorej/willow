@@ -81,6 +81,7 @@
     const FOLLOWUP_THEME_LABELS = {
       self_compassion: 'self-compassion follow up',
       act_values: 'act values follow up',
+      act_steps: 'act follow up',
     };
 
     let _csrfToken = null;
@@ -304,15 +305,21 @@
 
             const tip = document.createElement('div');
             tip.className = 'followup-tooltip';
-            if (e.followupQuestion) {
-              const q = document.createElement('span');
-              q.className = 'followup-tooltip-question';
-              q.textContent = e.followupQuestion;
-              tip.appendChild(q);
-            }
-            const a = document.createElement('span');
-            a.textContent = e.followupAnswer;
-            tip.appendChild(a);
+            const pairs = e.followupSteps || [{ prompt: e.followupQuestion, answer: e.followupAnswer }];
+            pairs.forEach(({ prompt, answer }) => {
+              const pair = document.createElement('span');
+              pair.className = 'followup-tooltip-pair';
+              if (prompt) {
+                const q = document.createElement('span');
+                q.className = 'followup-tooltip-question';
+                q.textContent = prompt;
+                pair.appendChild(q);
+              }
+              const a = document.createElement('span');
+              a.textContent = answer;
+              pair.appendChild(a);
+              tip.appendChild(pair);
+            });
             item.appendChild(tip);
             run.appendChild(item);
           }
@@ -400,7 +407,7 @@
     const pagerNext = document.getElementById('pager-next');
 
     // True when an answered followup is attached to the entry.
-    const hasFollowup = (e) => Boolean(e.followupAnswer && String(e.followupAnswer).trim());
+    const hasFollowup = (e) => Boolean(e.followupSteps || (e.followupAnswer && String(e.followupAnswer).trim()));
 
     // One filter at a time.
     const FILTERS = {
