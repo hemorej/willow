@@ -10,6 +10,9 @@ const crypto = require('crypto');
 const pool = require('../db');
 const journalCrypto = require('../lib/journal-crypto');
 const { TYPES: MEDITATION_TYPES } = require('./meditationPrompts');
+const { getLogger } = require('../lib/logger');
+
+const logger = getLogger('journal');
 
 const JOURNAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CLIENT_KEY = /^[0-9a-f]{32}$/;
@@ -127,20 +130,36 @@ function toStepAnswers(value) {
   return value.map((a) => a.trim());
 }
 
+/** Parse a JSON array, or null if `value` isn't one. */
+function parseArray(value) {
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A joined followup row -> API fields. An ACT row holds its prompts as JSON in
- * `question` and its answers as (encrypted) JSON in `answer`.
+ * `question` and its answers as (encrypted) JSON in `answer`. If either is
+ * malformed, the answer is returned as plain text so one bad row can't break
+ * the whole log.
  */
 function fromFollowupColumns(theme, question, answer) {
   if (theme !== ACT_THEME) {
     return { followupTheme: theme, followupQuestion: question, followupAnswer: answer, followupSteps: null };
   }
-  const answers = JSON.parse(answer);
+  const steps = parseArray(question);
+  const answers = parseArray(answer);
+  if (!steps || !answers) {
+    return { followupTheme: theme, followupQuestion: null, followupAnswer: answer, followupSteps: null };
+  }
   return {
     followupTheme: theme,
     followupQuestion: null,
     followupAnswer: null,
-    followupSteps: JSON.parse(question).map((step, i) => ({ ...step, answer: answers[i] }))
+    followupSteps: steps.map((step, i) => ({ ...step, answer: answers[i] }))
   };
 }
 
@@ -163,7 +182,8 @@ function fromTypeColumns(entryType, typeTag) {
 /**
  * Validate and persist a new journal entry, encrypting its text. If a
  * `followupId` is supplied, the matching (still-unanswered) followup row is
- * updated with the answer and linked to this entry.
+ * updated with the answer and linked to this entry. An answer whose shape
+ * doesn't fit the followup's theme is dropped; the entry is still saved.
  *
  * Idempotent per `clientKey`: repeating a key never inserts another entry. It
  * updates the one first created, but only if `clientRevision` is newer than
@@ -242,10 +262,16 @@ async function createEntry(body) {
     }
 
     if (followupId !== null) {
-      await client.query(
-        'UPDATE journal_followups SET entry_id = $1, answer = $2 WHERE id = $3 AND entry_id IS NULL',
-        [record.id, journalCrypto.encryptText(followupAnswer), followupId]
-      );
+      const { rows } = await client.query('SELECT theme FROM journal_followups WHERE id = $1', [followupId]);
+      const fitsTheme = followupAnswer === null || (rows[0]?.theme === ACT_THEME) === Boolean(stepAnswers);
+      if (fitsTheme) {
+        await client.query(
+          'UPDATE journal_followups SET entry_id = $1, answer = $2 WHERE id = $3 AND entry_id IS NULL',
+          [record.id, journalCrypto.encryptText(followupAnswer), followupId]
+        );
+      } else {
+        logger.warn('journal.followup_answer_mismatched', { followupId });
+      }
     }
 
     await client.query('COMMIT');
