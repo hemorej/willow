@@ -263,7 +263,11 @@ async function createEntry(body) {
 
     if (followupId !== null) {
       const { rows } = await client.query('SELECT theme FROM journal_followups WHERE id = $1', [followupId]);
-      const fitsTheme = followupAnswer === null || (rows[0]?.theme === ACT_THEME) === Boolean(stepAnswers);
+      // Only a missing or null answer is a skip; an unusable one leaves the row
+      // unlinked, so a corrected retry can still attach.
+      const malformed = followupAnswer === null && body.followupAnswer != null;
+      const fitsTheme = !malformed
+        && (followupAnswer === null || (rows[0]?.theme === ACT_THEME) === Boolean(stepAnswers));
       if (fitsTheme) {
         await client.query(
           'UPDATE journal_followups SET entry_id = $1, answer = $2 WHERE id = $3 AND entry_id IS NULL',
