@@ -282,6 +282,10 @@
 
     // Set while a followup is on screen; the save button then answers it.
     let finishFollowup = null;
+    // The save button changes meaning when a followup appears, so ignore clicks
+    // briefly: the second half of a double-click would dismiss it unread.
+    const FOLLOWUP_GUARD_MS = 500;
+    let followupShownAt = 0;
 
     function updateSaveState() {
       if (finishFollowup) {
@@ -392,6 +396,7 @@
       return new Promise((resolve) => {
         const isStatement = kind === 'statement';
         const answers = [];
+        followupShownAt = performance.now();
         entryText = draft.value;
         dateLabel = eyebrow.textContent;
         composeEl.classList.add('following-up');
@@ -505,7 +510,10 @@
     }
 
     saveBtn.addEventListener('click', async () => {
-      if (finishFollowup) return finishFollowup.submit();
+      if (finishFollowup) {
+        if (performance.now() - followupShownAt >= FOLLOWUP_GUARD_MS) finishFollowup.submit();
+        return;
+      }
       const text = draft.value.trim();
       if (isSaving || !text) return;
       setSaving(true);
