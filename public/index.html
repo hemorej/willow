@@ -369,8 +369,8 @@
     // The written entry, set aside while the writing area is showing a followup.
     let entryText = null;
 
-    // The entry isn't saved until the followup is answered.
-    const warnUnsaved = (e) => e.preventDefault();
+    // The entry is already saved by now; only a started answer can be lost.
+    const warnUnsaved = (e) => { if (finishFollowup?.hasAnswer?.()) e.preventDefault(); };
 
     function restoreForm() {
       finishFollowup = null;
@@ -436,6 +436,7 @@
               saveBtn.textContent = answers.length < steps.length - 1 ? 'next' : 'breathe out again';
               saveBtn.disabled = !draft.value.trim();
             },
+            hasAnswer: () => answers.length > 0 || Boolean(draft.value.trim()),
             submit: () => {
               const answer = draft.value.trim();
               if (!answer) return;
@@ -451,6 +452,7 @@
               saveBtn.textContent = draft.value.trim() ? 'breathe out again' : 'skip';
               saveBtn.disabled = false;
             },
+            hasAnswer: () => Boolean(draft.value.trim()),
             submit: () => finish(draft.value.trim() || null),
           };
           showPrompt(question, 'Write as much or as little as you like');
@@ -460,7 +462,7 @@
 
     const saveError = document.getElementById('save-error');
     // A shown followup is only offered once a day, so hold on to its answer
-    // in case the save fails and has to be retried.
+    // in case attaching it fails and has to be retried.
     let pendingFollowup = null;
 
     // Identifies this entry across retries, so the server stores it only once
@@ -487,7 +489,8 @@
       return res.json();
     }
 
-    // The followup is optional: if the check fails, save the entry without it.
+    // Runs once the entry is saved. The followup is optional: if the check fails,
+    // or the question is skipped, there is nothing more to save.
     async function runFollowup(date) {
       let check;
       try {
@@ -498,7 +501,7 @@
       }
       if (!check.show) return;
       const answer = await askFollowup(check);
-      if (check.kind !== 'statement') pendingFollowup = { followupId: check.id, followupAnswer: answer };
+      if (answer !== null) pendingFollowup = { followupId: check.id, followupAnswer: answer };
     }
 
     saveBtn.addEventListener('click', async () => {
@@ -518,9 +521,16 @@
         meditationType: gratitudeOn ? null : meditationType,
       };
 
+      let entrySaved = false;
       try {
-        if (!entry.gratitude && !pendingFollowup) await runFollowup(date);
+        const offerFollowup = !entry.gratitude && !pendingFollowup;
         await postJson('/api/journal/entries', { ...entry, ...pendingFollowup });
+        entrySaved = true;
+        if (offerFollowup) {
+          await runFollowup(date);
+          // Same clientKey and clientRevision, so this only attaches the answer.
+          if (pendingFollowup) await postJson('/api/journal/entries', { ...entry, ...pendingFollowup });
+        }
         saved = true;
         location.href = '/journal.html';
       } catch (e) {
@@ -528,7 +538,9 @@
         restoreForm();
         saveError.textContent = e.status === 401
           ? 'You’ve been signed out. Sign in from another tab, then save again.'
-          : 'Your entry couldn’t be saved. It’s still here, so please try again.';
+          : entrySaved
+            ? 'Your entry is saved, but your answer couldn’t be. Please try again.'
+            : 'Your entry couldn’t be saved. It’s still here, so please try again.';
         saveError.hidden = false;
         setSaving(false);
       }
