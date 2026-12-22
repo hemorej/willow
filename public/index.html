@@ -44,6 +44,10 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
               <span class="push-toggle-label">Reminders off</span>
             </button>
+            <a class="nav-pill nav-signout" href="/api/logout">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+              <span class="nav-pill-label">Sign out</span>
+            </a>
           </div>
           <button type="button" class="nav-more-btn" id="nav-more-btn" aria-label="More" aria-haspopup="true" aria-expanded="false" aria-controls="nav-extra">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
@@ -56,7 +60,7 @@
       <div class="journal-home-inner">
         <div class="compose-header-row">
           <p class="date-eyebrow" id="date-eyebrow"></p>
-          <div class="gratitude-wrap">
+          <div class="gratitude-wrap" id="gratitude-wrap">
             <button type="button" class="gratitude-toggle" id="gratitude-toggle" title="Answer a gratitude prompt (hold to pick)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M12 12c0-3 2-5 6-5 0 3-2 5-6 5z"/><path d="M12 14c0-3-2-5-6-5 0 3 2 5 6 5z"/></svg>
               <span>Gratitude</span>
@@ -65,7 +69,7 @@
           </div>
         </div>
         <div class="greeting-row">
-          <h1 class="journal-greeting" id="greeting"></h1>
+          <h1 class="journal-greeting" id="greeting" aria-live="polite"></h1>
         </div>
 
         <p class="error journal-save-error" id="save-error" role="alert" hidden></p>
@@ -83,19 +87,6 @@
           <span class="word-count" id="word-count" aria-live="polite"></span>
           <button class="btn save-entry-btn" id="save-btn" disabled>breathe out</button>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="followup-overlay" id="followup-overlay" hidden>
-    <div class="followup-modal">
-      <p class="followup-eyebrow" id="followup-eyebrow">A gentle followup</p>
-      <p class="followup-question" id="followup-question"></p>
-      <textarea class="followup-textarea" id="followup-textarea" placeholder="Write as much or as little as you like"></textarea>
-      <div class="followup-actions">
-        <button type="button" class="btn secondary" id="followup-skip">Skip</button>
-        <button type="button" class="btn" id="followup-continue">Continue</button>
-        <button type="button" class="btn" id="followup-ok" hidden>OK</button>
       </div>
     </div>
   </div>
@@ -144,6 +135,7 @@
         "What's keeping you company tonight?",
         "What's on your mind this late?",
         "What do you need before you rest?",
+        "Any strange dreams?",
         "Something keeping you up?",
       ],
     };
@@ -288,7 +280,18 @@
     let isSaving = false;
     let saved = false;
 
+    // Set while a followup is on screen; the save button then answers it.
+    let finishFollowup = null;
+    // The save button changes meaning when a followup appears, so ignore clicks
+    // briefly: the second half of a double-click would dismiss it unread.
+    const FOLLOWUP_GUARD_MS = 500;
+    let followupShownAt = 0;
+
     function updateSaveState() {
+      if (finishFollowup) {
+        finishFollowup.refresh();
+        return;
+      }
       saveBtn.disabled = isSaving || !draft.value.trim();
     }
 
@@ -307,6 +310,7 @@
     window.addEventListener('pageshow', (e) => {
       if (!e.persisted || !saved) return;
       saved = false;
+      restoreForm(); // puts back the old date, so it goes before setting today's
       now.setTime(Date.now());
       document.getElementById('date-eyebrow').textContent =
         now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase();
@@ -357,50 +361,113 @@
       update();
     })();
 
-    // Reflective followup modal — either a question (self-compassion / ACT
-    // values, answer captured) or a standalone statement (acknowledgment only,
-    // no answer captured, never shown in the journal-log footnotes).
-    const followupOverlay = document.getElementById('followup-overlay');
-    const followupEyebrow = document.getElementById('followup-eyebrow');
-    const followupQuestionEl = document.getElementById('followup-question');
-    const followupTextarea = document.getElementById('followup-textarea');
-    const followupSkip = document.getElementById('followup-skip');
-    const followupContinue = document.getElementById('followup-continue');
-    const followupOk = document.getElementById('followup-ok');
+    // Reflective followup, shown in place of the compose form: a question
+    // (self-compassion, answer optional), three ACT steps (each answered), or a
+    // standalone statement (the entry stays visible, read-only; no answer is
+    // captured and it never shows in the journal-log footnotes).
+    const composeEl = document.querySelector('.journal-home');
+    const gratWrap = document.getElementById('gratitude-wrap');
+    const SAVE_LABEL = saveBtn.textContent;
+    const eyebrow = document.getElementById('date-eyebrow');
+    let dateLabel = eyebrow.textContent;
+    // The written entry, set aside while the writing area is showing a followup.
+    let entryText = null;
 
-    function askFollowup(question, kind) {
+    // The entry is already saved by now; only an answer can be lost, either one
+    // being written or one not yet attached to the entry.
+    window.addEventListener('beforeunload', (e) => {
+      if (!saved && (pendingFollowup || finishFollowup?.hasAnswer?.())) e.preventDefault();
+    });
+
+    function restoreForm() {
+      finishFollowup = null;
+      if (entryText === null) return;
+      draft.value = entryText;
+      entryText = null;
+      composeEl.classList.remove('following-up', 'statement');
+      gratWrap.hidden = false;
+      eyebrow.textContent = dateLabel;
+      saveBtn.textContent = SAVE_LABEL;
+      applyGratitudeState();
+      updateWordCount();
+    }
+
+    // Resolves with the answer (null if skipped or a statement), or for ACT
+    // steps, an array with one answer per step.
+    function askFollowup({ kind, question, steps }) {
       return new Promise((resolve) => {
         const isStatement = kind === 'statement';
-        followupEyebrow.textContent = isStatement ? 'A little reminder' : 'A gentle followup';
-        followupQuestionEl.textContent = question;
-        followupTextarea.value = '';
-        followupTextarea.hidden = isStatement;
-        followupSkip.hidden = isStatement;
-        followupContinue.hidden = isStatement;
-        followupOk.hidden = !isStatement;
-        followupOverlay.hidden = false;
-        if (!isStatement) followupTextarea.focus();
+        const answers = [];
+        followupShownAt = performance.now();
+        entryText = draft.value;
+        dateLabel = eyebrow.textContent;
+        composeEl.classList.add('following-up');
+        composeEl.classList.toggle('statement', isStatement);
+        gratWrap.hidden = true;
 
-        function done(answer) {
-          followupOverlay.hidden = true;
-          followupSkip.removeEventListener('click', onSkip);
-          followupContinue.removeEventListener('click', onContinue);
-          followupOk.removeEventListener('click', onOk);
+        const finish = (answer) => {
+          finishFollowup = null;
+          draft.readOnly = true;
+          updateSaveState(); // still saving, so this locks the button again
           resolve(answer);
-        }
-        function onSkip() { done(null); }
-        function onContinue() { done(followupTextarea.value.trim() || null); }
-        function onOk() { done(null); }
+        };
 
-        followupSkip.addEventListener('click', onSkip);
-        followupContinue.addEventListener('click', onContinue);
-        followupOk.addEventListener('click', onOk);
+        function showPrompt(prompt, placeholder) {
+          greetingEl.textContent = prompt;
+          draft.readOnly = false;
+          draft.value = '';
+          draft.placeholder = placeholder;
+          draft.focus();
+          updateWordCount();
+          updateSaveState();
+        }
+
+        function showStep() {
+          const step = steps[answers.length];
+          eyebrow.textContent = `${step.label} · ${answers.length + 1} of ${steps.length}`;
+          showPrompt(step.prompt, 'Write what comes up');
+        }
+
+        if (isStatement) {
+          greetingEl.textContent = question;
+          draft.readOnly = true;
+          draft.blur();
+          saveBtn.textContent = 'carry it with me';
+          finishFollowup = { refresh: () => { saveBtn.disabled = false; }, submit: () => finish(null) };
+          updateSaveState();
+        } else if (kind === 'steps') {
+          finishFollowup = {
+            refresh: () => {
+              saveBtn.textContent = answers.length < steps.length - 1 ? 'next' : 'breathe out again';
+              saveBtn.disabled = !draft.value.trim();
+            },
+            hasAnswer: () => answers.length > 0 || Boolean(draft.value.trim()),
+            submit: () => {
+              const answer = draft.value.trim();
+              if (!answer) return;
+              answers.push(answer);
+              if (answers.length < steps.length) showStep();
+              else finish(answers);
+            },
+          };
+          showStep();
+        } else {
+          finishFollowup = {
+            refresh: () => {
+              saveBtn.textContent = draft.value.trim() ? 'breathe out again' : 'skip';
+              saveBtn.disabled = false;
+            },
+            hasAnswer: () => Boolean(draft.value.trim()),
+            submit: () => finish(draft.value.trim() || null),
+          };
+          showPrompt(question, 'Write as much or as little as you like');
+        }
       });
     }
 
     const saveError = document.getElementById('save-error');
     // A shown followup is only offered once a day, so hold on to its answer
-    // in case the save fails and has to be retried.
+    // in case attaching it fails and has to be retried.
     let pendingFollowup = null;
 
     // Identifies this entry across retries, so the server stores it only once
@@ -427,7 +494,8 @@
       return res.json();
     }
 
-    // The followup is optional: if the check fails, save the entry without it.
+    // Runs once the entry is saved. The followup is optional: if the check fails,
+    // or the question is skipped, there is nothing more to save.
     async function runFollowup(date) {
       let check;
       try {
@@ -437,11 +505,15 @@
         return;
       }
       if (!check.show) return;
-      const answer = await askFollowup(check.question, check.kind);
-      if (check.kind !== 'statement') pendingFollowup = { followupId: check.id, followupAnswer: answer };
+      const answer = await askFollowup(check);
+      if (answer !== null) pendingFollowup = { followupId: check.id, followupAnswer: answer };
     }
 
     saveBtn.addEventListener('click', async () => {
+      if (finishFollowup) {
+        if (performance.now() - followupShownAt >= FOLLOWUP_GUARD_MS) finishFollowup.submit();
+        return;
+      }
       const text = draft.value.trim();
       if (isSaving || !text) return;
       setSaving(true);
@@ -457,16 +529,26 @@
         meditationType: gratitudeOn ? null : meditationType,
       };
 
+      let entrySaved = false;
       try {
-        if (!entry.gratitude && !pendingFollowup) await runFollowup(date);
+        const offerFollowup = !entry.gratitude && !pendingFollowup;
         await postJson('/api/journal/entries', { ...entry, ...pendingFollowup });
+        entrySaved = true;
+        if (offerFollowup) {
+          await runFollowup(date);
+          // Same clientKey and clientRevision, so this only attaches the answer.
+          if (pendingFollowup) await postJson('/api/journal/entries', { ...entry, ...pendingFollowup });
+        }
         saved = true;
         location.href = '/journal.html';
       } catch (e) {
         console.error('save failed', e);
+        restoreForm();
         saveError.textContent = e.status === 401
           ? 'You’ve been signed out. Sign in from another tab, then save again.'
-          : 'Your entry couldn’t be saved. It’s still here, so please try again.';
+          : entrySaved
+            ? 'Your entry is saved, but your answer couldn’t be. Please try again.'
+            : 'Your entry couldn’t be saved. It’s still here, so please try again.';
         saveError.hidden = false;
         setSaving(false);
       }

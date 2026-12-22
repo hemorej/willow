@@ -16,8 +16,11 @@ const HOST = process.env.HOST || undefined;
 
 // Serve the built, content-hashed assets from dist/ when present (production),
 // otherwise the raw sources in public/ (local dev with no build step).
+// STATIC_DIR overrides this, so watch mode can serve public/ after a build.
 const DIST_DIR = path.join(__dirname, '..', 'dist');
-const STATIC_DIR = fs.existsSync(DIST_DIR) ? DIST_DIR : path.join(__dirname, '..', 'public');
+const STATIC_DIR = process.env.STATIC_DIR
+  ? path.resolve(process.env.STATIC_DIR)
+  : fs.existsSync(DIST_DIR) ? DIST_DIR : path.join(__dirname, '..', 'public');
 
 // A generated secret works but invalidates every existing session on restart.
 if (!process.env.SESSION_SECRET) {

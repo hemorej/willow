@@ -41,6 +41,10 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 9.5v5"/><path d="M5 19c2-3 4.5-4.5 7-4.5s5 1.5 7 4.5z"/><path d="M7 13.5c2-.5 3-2.5 5-3 2 .5 3 2.5 5 3"/></svg>
               <span class="nav-pill-label">Meditate</span>
             </a>
+            <a class="nav-pill nav-signout" href="/api/logout">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+              <span class="nav-pill-label">Sign out</span>
+            </a>
           </div>
           <button type="button" class="nav-more-btn" id="nav-more-btn" aria-label="More" aria-haspopup="true" aria-expanded="false" aria-controls="nav-extra">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
@@ -56,6 +60,7 @@
       <div class="log-filters">
         <button class="log-filter-toggle" id="gratitude-filter-toggle" type="button" aria-pressed="false" title="Show gratitude entries only"></button>
         <button class="log-filter-toggle" id="meditation-filter-toggle" type="button" aria-pressed="false" title="Show post-meditation entries only"></button>
+        <button class="log-filter-toggle" id="followup-filter-toggle" type="button" aria-pressed="false" title="Show follow-up entries only"></button>
       </div>
     </div>
 
@@ -76,6 +81,7 @@
     const FOLLOWUP_THEME_LABELS = {
       self_compassion: 'self-compassion follow up',
       act_values: 'act values follow up',
+      act_steps: 'act follow up',
     };
 
     let _csrfToken = null;
@@ -263,8 +269,6 @@
         const chronological = group.entries.slice().reverse();
 
         chronological.forEach((e, i) => {
-          const hasFollowup = e.followupAnswer && String(e.followupAnswer).trim();
-
           const run = document.createElement('span');
           run.className = 'entry-run';
           if (i % 2 === 1) run.classList.add('entry-run-alt');
@@ -292,7 +296,7 @@
           textEl.addEventListener('click', () => startEdit(run, textEl, e));
           run.appendChild(textEl);
 
-          if (hasFollowup) {
+          if (hasFollowup(e)) {
             const item = document.createElement('span');
             item.className = 'entry-icon entry-icon-followup';
             item.tabIndex = 0;
@@ -301,15 +305,21 @@
 
             const tip = document.createElement('div');
             tip.className = 'followup-tooltip';
-            if (e.followupQuestion) {
-              const q = document.createElement('span');
-              q.className = 'followup-tooltip-question';
-              q.textContent = e.followupQuestion;
-              tip.appendChild(q);
-            }
-            const a = document.createElement('span');
-            a.textContent = e.followupAnswer;
-            tip.appendChild(a);
+            const pairs = e.followupSteps || [{ prompt: e.followupQuestion, answer: e.followupAnswer }];
+            pairs.forEach(({ prompt, answer }) => {
+              const pair = document.createElement('span');
+              pair.className = 'followup-tooltip-pair';
+              if (prompt) {
+                const q = document.createElement('span');
+                q.className = 'followup-tooltip-question';
+                q.textContent = prompt;
+                pair.appendChild(q);
+              }
+              const a = document.createElement('span');
+              a.textContent = answer;
+              pair.appendChild(a);
+              tip.appendChild(pair);
+            });
             item.appendChild(tip);
             run.appendChild(item);
           }
@@ -396,10 +406,14 @@
     const pagerPrev = document.getElementById('pager-prev');
     const pagerNext = document.getElementById('pager-next');
 
-    // One filter at a time: an entry is never both kinds, so combining them shows nothing.
+    // True when an answered followup is attached to the entry.
+    const hasFollowup = (e) => Boolean(e.followupSteps || (e.followupAnswer && String(e.followupAnswer).trim()));
+
+    // One filter at a time.
     const FILTERS = {
       gratitude: { noun: 'gratitude', icon: sproutSvg(16), matches: (e) => e.gratitude },
       meditation: { noun: 'post-meditation', icon: lotusGlyphSvg(), matches: (e) => e.meditationType },
+      followup: { noun: 'follow-up', icon: followupSvg(16), matches: hasFollowup },
     };
 
     function filteredEntries() {

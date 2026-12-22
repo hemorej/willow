@@ -10,6 +10,7 @@
     "scripts": {
         "dev": "brew services start postgresql@18; node server.js",
         "start": "node server.js",
+        "watch": "STATIC_DIR=public node --watch-path=server.js --watch-path=db.js --watch-path=migrate.js --watch-path=config --watch-path=controllers --watch-path=lib --watch-path=middleware --watch-path=routes --watch-path=services --watch-path=public server.js",
         "stop": "brew services stop postgresql@18",
         "build": "node scripts/build.js",
         "create-user": "node scripts/create-user.js",
