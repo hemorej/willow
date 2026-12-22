@@ -78,11 +78,12 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ## Development
 
 ```bash
-pnpm start    # runs server.js directly, serving from public/
+pnpm start    # runs server.js directly
+pnpm watch    # restarts on changes, always serving from public/
 pnpm build    # minify JS/CSS to dist/ for production
 ```
 
-The server serves `dist/` if it exists, otherwise falls back to `public/` directly.
+The server serves `dist/` if it exists, otherwise falls back to `public/` directly. Set `STATIC_DIR` to serve a different folder.
 
 ## How it works
 
