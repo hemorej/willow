@@ -60,6 +60,7 @@
       <div class="log-filters">
         <button class="log-filter-toggle" id="gratitude-filter-toggle" type="button" aria-pressed="false" title="Show gratitude entries only"></button>
         <button class="log-filter-toggle" id="meditation-filter-toggle" type="button" aria-pressed="false" title="Show post-meditation entries only"></button>
+        <button class="log-filter-toggle" id="followup-filter-toggle" type="button" aria-pressed="false" title="Show follow-up entries only"></button>
       </div>
     </div>
 
@@ -267,8 +268,6 @@
         const chronological = group.entries.slice().reverse();
 
         chronological.forEach((e, i) => {
-          const hasFollowup = e.followupAnswer && String(e.followupAnswer).trim();
-
           const run = document.createElement('span');
           run.className = 'entry-run';
           if (i % 2 === 1) run.classList.add('entry-run-alt');
@@ -296,7 +295,7 @@
           textEl.addEventListener('click', () => startEdit(run, textEl, e));
           run.appendChild(textEl);
 
-          if (hasFollowup) {
+          if (hasFollowup(e)) {
             const item = document.createElement('span');
             item.className = 'entry-icon entry-icon-followup';
             item.tabIndex = 0;
@@ -400,10 +399,14 @@
     const pagerPrev = document.getElementById('pager-prev');
     const pagerNext = document.getElementById('pager-next');
 
-    // One filter at a time: an entry is never both kinds, so combining them shows nothing.
+    // True when an answered followup is attached to the entry.
+    const hasFollowup = (e) => Boolean(e.followupAnswer && String(e.followupAnswer).trim());
+
+    // One filter at a time.
     const FILTERS = {
       gratitude: { noun: 'gratitude', icon: sproutSvg(16), matches: (e) => e.gratitude },
       meditation: { noun: 'post-meditation', icon: lotusGlyphSvg(), matches: (e) => e.meditationType },
+      followup: { noun: 'follow-up', icon: followupSvg(16), matches: hasFollowup },
     };
 
     function filteredEntries() {
