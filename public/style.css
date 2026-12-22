@@ -200,6 +200,10 @@ body {
   display: contents;
 }
 
+.nav-signout {
+  display: none;
+}
+
 .nav-more-btn {
   display: none;
   align-items: center;
@@ -220,10 +224,6 @@ body {
 }
 
 @media (max-width: 560px) {
-  .top-bar-right {
-    margin-right: 46px;
-  }
-
   /* Narrow viewports: keep only the Log pill inline; collapse the rest
      (Check-in, CBT, reminders toggle) behind the kebab button. */
   .nav-cluster {
@@ -232,6 +232,11 @@ body {
   }
 
   .nav-more-btn {
+    display: inline-flex;
+  }
+
+  /* Sign out lives in the kebab menu on narrow viewports. */
+  .nav-extra .nav-signout {
     display: inline-flex;
   }
 
@@ -1979,6 +1984,13 @@ input[type="range"] {
 .auth-bar a:hover {
   opacity: 1;
   color: var(--accent);
+}
+
+/* Narrow viewports: Sign out moves into the kebab menu. */
+@media (max-width: 560px) {
+  .auth-bar {
+    display: none;
+  }
 }
 
 /* ---------------------------------------------------------------------- */
