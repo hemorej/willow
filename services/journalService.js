@@ -75,10 +75,9 @@ const FOLLOWUP_QUESTIONS = {
 // followups (same eligibility/frequency logic), but as a plain acknowledgment
 // with no answer captured, so they never appear in the journal-log footnotes.
 const FOLLOWUP_STATEMENTS = [
-  "The observing self: I'm having the thought ... rather than being that thought",
+  "I'm having the thought ... rather than being that thought",
   'Thoughts are just mental events, not facts',
   'You can observe feelings without being consumed by them',
-  'You are driving a van with loud passengers: thoughts, feelings, memories, urges, and self-doubts. Keep driving toward the life that matters to you',
   'Notice, name, normalize then soothe: offer yourself kindness',
   'You are here. You are okay. You do not have to escape this.',
   'Notice, accept, defuse, then move towards a value',
