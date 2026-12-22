@@ -373,12 +373,14 @@
     // The written entry, set aside while the writing area is showing a followup.
     let entryText = null;
 
-    // The entry is already saved by now; only a started answer can be lost.
-    const warnUnsaved = (e) => { if (finishFollowup?.hasAnswer?.()) e.preventDefault(); };
+    // The entry is already saved by now; only an answer can be lost, either one
+    // being written or one not yet attached to the entry.
+    window.addEventListener('beforeunload', (e) => {
+      if (!saved && (pendingFollowup || finishFollowup?.hasAnswer?.())) e.preventDefault();
+    });
 
     function restoreForm() {
       finishFollowup = null;
-      window.removeEventListener('beforeunload', warnUnsaved);
       if (entryText === null) return;
       draft.value = entryText;
       entryText = null;
@@ -402,11 +404,9 @@
         composeEl.classList.add('following-up');
         composeEl.classList.toggle('statement', isStatement);
         gratWrap.hidden = true;
-        window.addEventListener('beforeunload', warnUnsaved);
 
         const finish = (answer) => {
           finishFollowup = null;
-          window.removeEventListener('beforeunload', warnUnsaved);
           draft.readOnly = true;
           updateSaveState(); // still saving, so this locks the button again
           resolve(answer);
