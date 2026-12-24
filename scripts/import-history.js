@@ -192,11 +192,12 @@ async function importJournalTxt(nextOrder) {
 }
 
 async function main() {
-  console.log('Connecting to:', process.env.DATABASE_URL || 'postgres://localhost/willow');
   if (!journalCrypto.ENCRYPTION_ENABLED) {
     console.warn('JOURNAL_ENC_KEY is not set: records will be imported in plaintext.');
   }
   await initDb();
+  const { rows: [db] } = await pool.query('SELECT current_database() AS name');
+  console.log('Connected to database:', db.name);
 
   const nextOrder = makeOrderAssigner();
   await importGratitudeCsv('grateful_1.csv', nextOrder);

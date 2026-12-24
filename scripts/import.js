@@ -83,11 +83,12 @@ async function importCbt() {
 }
 
 async function main() {
-  console.log('Connecting to:', process.env.DATABASE_URL || 'postgres://localhost/bdi2');
   if (!journalCrypto.ENCRYPTION_ENABLED) {
     console.warn('JOURNAL_ENC_KEY is not set: records will be imported in plaintext.');
   }
   await initDb();
+  const { rows: [db] } = await pool.query('SELECT current_database() AS name');
+  console.log('Connected to database:', db.name);
   await importBdi();
   await importCbt();
   await pool.end();
