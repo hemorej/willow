@@ -38,9 +38,9 @@ async function importBdi() {
           id,
           record.takenAt,
           journalCrypto.ENCRYPTION_ENABLED ? null : record.totalScore,
-          journalCrypto.encryptText(record.severity || null),
-          journalCrypto.encryptText(record.note || null),
-          journalCrypto.encryptJSON(record)
+          journalCrypto.encryptText(record.severity || null, `assessment_results.severity.${id}`),
+          journalCrypto.encryptText(record.note || null, `assessment_results.note.${id}`),
+          journalCrypto.encryptJSON(record, `assessment_results.data.${id}`)
         ]
       );
       rowCount ? imported++ : skipped++;
@@ -71,7 +71,7 @@ async function importCbt() {
         `INSERT INTO cbt_entries (filename, saved_at, data)
          VALUES ($1, $2, $3)
          ON CONFLICT (filename) DO NOTHING`,
-        [file, savedAt, journalCrypto.encryptJSON(record)]
+        [file, savedAt, journalCrypto.encryptJSON(record, `cbt_entries.data.${file}`)]
       );
       rowCount ? imported++ : skipped++;
     } catch (err) {
@@ -83,11 +83,12 @@ async function importCbt() {
 }
 
 async function main() {
-  console.log('Connecting to:', process.env.DATABASE_URL || 'postgres://localhost/bdi2');
   if (!journalCrypto.ENCRYPTION_ENABLED) {
     console.warn('JOURNAL_ENC_KEY is not set: records will be imported in plaintext.');
   }
   await initDb();
+  const { rows: [db] } = await pool.query('SELECT current_database() AS name');
+  console.log('Connected to database:', db.name);
   await importBdi();
   await importCbt();
   await pool.end();

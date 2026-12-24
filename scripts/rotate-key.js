@@ -19,7 +19,7 @@ require('dotenv').config({ quiet: true });
 const pool = require('../db');
 const { initDb } = require('../migrate');
 const journalCrypto = require('../lib/journal-crypto');
-const { encryptRows } = require('../lib/encrypt-rows');
+const { encryptRows, purgeOldRows } = require('../lib/encrypt-rows');
 
 async function main() {
   if (!process.env.JOURNAL_ENC_KEY_PREV || !process.env.JOURNAL_ENC_KEY_PREV_VERSION) {
@@ -36,8 +36,9 @@ async function main() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await encryptRows(client, (value) => Boolean(value?.startsWith(`v${targetVersion}:`)));
+    await encryptRows(client, (value) => Boolean(value?.startsWith(`v${targetVersion}a:`)));
     await client.query('COMMIT');
+    await purgeOldRows(client);
 
     console.log('Verify entries, check-ins and CBT records load correctly, then drop JOURNAL_ENC_KEY_PREV(_VERSION) and destroy the old key.');
   } catch (err) {

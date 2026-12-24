@@ -8,7 +8,7 @@ A small, private journaling app with two secondary self-care tools:
 
 Data is stored in a PostgreSQL database. Access is protected by a login form.
 
-Journal entries, check-ins and CBT records are encrypted at rest (AES-256-GCM) when `JOURNAL_ENC_KEY` is set; run `pnpm run backfill-encrypt` once to encrypt existing rows. An optional daily Web Push reminder can nudge you to write, and a Thursday-morning reminder prompts a fortnightly check-in when you haven't done one in 10+ days.
+Journal entries, check-ins and CBT records are encrypted at rest (AES-256-GCM) when `JOURNAL_ENC_KEY` is set; run `pnpm run backfill-encrypt` once to encrypt existing rows (and once after upgrading from a version that didn't bind ciphertext to its row). An optional daily Web Push reminder can nudge you to write, and a Thursday-morning reminder prompts a fortnightly check-in when you haven't done one in 10+ days.
 
 ## Stack
 
