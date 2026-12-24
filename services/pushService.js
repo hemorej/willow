@@ -176,7 +176,7 @@ async function broadcast(payload) {
   for (const row of rows) {
     const subscription = { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } };
     try {
-      const result = await webpush.sendNotification(subscription, body);
+      const result = await webpush.sendNotification(subscription, body, { timeout: 10000 });
       logger.info('push.sent', { subscriptionId: row.id, statusCode: result.statusCode });
     } catch (err) {
       if (err.statusCode === 404 || err.statusCode === 410) {
