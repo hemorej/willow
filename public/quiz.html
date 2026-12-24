@@ -77,6 +77,7 @@
         <h2 class="q-prompt">Any additional thoughts?</h2>
         <p class="result-explainer" style="margin-top:0;margin-bottom:16px">Write anything you'd like to remember about this session.</p>
         <textarea id="note-input" placeholder="e.g. I've been stressed about work lately…" rows="4"></textarea>
+        <p class="error" id="save-error" role="alert" style="display:none"></p>
       </div>
 
       <div class="actions">
@@ -221,6 +222,9 @@
 
     async function submit() {
       nextBtn.disabled = true;
+      backBtn.disabled = true;
+      const saveError = document.getElementById('save-error');
+      saveError.style.display = 'none';
 
       const noteText = document.getElementById('note-input').value.trim();
       const payload = {
@@ -246,16 +250,29 @@
       const band = INSTRUMENT.severityFor(totalScore);
       payload.severity = band.name;
 
-      let saveInfo = null;
+      const explainer = document.getElementById('result-explainer');
+      const crisisNote = document.getElementById('crisis-note');
+      crisisNote.style.display =
+        payload.answers.some((a) => a.questionId === PHQ9X_SELF_HARM_ID && a.score > 0) ? '' : 'none';
+
       try {
         const resp = await fetch('/api/results', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrfToken() },
           body: JSON.stringify(payload)
         });
-        if (resp.ok) saveInfo = await resp.json();
+        // The cached token is stale if the session changed; refetch next time.
+        if (resp.status === 401 || resp.status === 403) _csrfToken = null;
+        if (!resp.ok) throw Object.assign(new Error(`responded ${resp.status}`), { status: resp.status });
       } catch (e) {
         console.error('save failed', e);
+        saveError.textContent = e.status === 401
+          ? 'You’ve been signed out. Sign in from another tab, then submit again.'
+          : 'Your check-in couldn’t be saved. Your answers are still here, so please try again.';
+        saveError.style.display = '';
+        saveError.after(crisisNote); // must be seen even if the save never succeeds
+        render();
+        return;
       }
 
       // Show result screen
@@ -264,20 +281,12 @@
       resCard.style.display = '';
       document.getElementById('result-score').textContent = String(totalScore);
       document.getElementById('result-max').textContent = String(INSTRUMENT.maxScore);
-      if (payload.answers.some((a) => a.questionId === PHQ9X_SELF_HARM_ID && a.score > 0)) {
-        document.getElementById('crisis-note').style.display = '';
-      }
       const pill = document.getElementById('result-pill');
       pill.textContent = band.name;
       pill.style.background = band.color;
-      const explainer = document.getElementById('result-explainer');
+      explainer.after(crisisNote);
       explainer.textContent = `Your Willow score falls in the ${band.min}–${band.max} range (${band.name.toLowerCase()}). Bands are the PHQ-9 cut-offs scaled to this 13-item version, so use the score to track change over time rather than as a clinical severity.`;
-      const savedAs = document.getElementById('result-saved-as');
-      if (saveInfo && saveInfo.id) {
-        savedAs.textContent = 'Saved.';
-      } else {
-        savedAs.textContent = 'Could not save this result. Check the server console.';
-      }
+      document.getElementById('result-saved-as').textContent = 'Saved.';
     }
 
     render();

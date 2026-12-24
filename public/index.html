@@ -148,8 +148,12 @@
     }
 
     const now = new Date();
-    document.getElementById('date-eyebrow').textContent =
-      now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase();
+    function showToday() {
+      now.setTime(Date.now());
+      document.getElementById('date-eyebrow').textContent =
+        now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase();
+    }
+    showToday();
 
     const pool = PROMPTS[partOfDay(now.getHours())];
     const seed = Math.floor(Math.random() * 997);
@@ -263,6 +267,14 @@
     const saveBtn = document.getElementById('save-btn');
     draft.addEventListener('input', updateSaveState);
 
+    // An entry is dated when its writing starts, not when the page was opened,
+    // which may have been days ago.
+    function refreshDate() {
+      if (!draft.value && entryText === null) showToday();
+    }
+    draft.addEventListener('beforeinput', refreshDate);
+    document.addEventListener('visibilitychange', refreshDate);
+
     // Narrow viewports turn the footer into a bar that sits right above the
     // on-screen keyboard (the page is pinned to the visible area, see
     // fitComposeToVisibleArea). Keep the textarea focused when Save is tapped,
@@ -311,9 +323,7 @@
       if (!e.persisted || !saved) return;
       saved = false;
       restoreForm(); // puts back the old date, so it goes before setting today's
-      now.setTime(Date.now());
-      document.getElementById('date-eyebrow').textContent =
-        now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase();
+      showToday();
       draft.value = '';
       updateWordCount();
       pendingFollowup = null;

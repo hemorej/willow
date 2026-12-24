@@ -112,30 +112,44 @@
       textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
       textarea.addEventListener('input', () => autoResize(textarea));
 
+      const error = document.createElement('div');
+      error.className = 'error';
+      error.setAttribute('role', 'alert');
+
       let finished = false;
       async function finish(save) {
         if (finished) return;
         finished = true;
-        run.classList.remove('editing');
 
         const newText = textarea.value.trim();
         if (save && newText && newText !== entry.text) {
-          entry.text = newText;
-          textEl.textContent = newText;
-          textarea.replaceWith(textEl);
+          textarea.readOnly = true;
           try {
-            await fetch(`/api/journal/entries/${encodeURIComponent(entry.id)}`, {
+            const res = await fetch(`/api/journal/entries/${encodeURIComponent(entry.id)}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrfToken() },
               body: JSON.stringify({ text: newText }),
             });
+            // The cached token is stale if the session changed; refetch next time.
+            if (res.status === 401 || res.status === 403) _csrfToken = null;
+            if (!res.ok) throw new Error(`responded ${res.status}`);
+            entry.text = newText;
           } catch (err) {
             console.error('update failed', err);
+            error.textContent = 'Your edit couldn’t be saved. Press Enter to try again, or Escape to discard it.';
+            textarea.after(error);
+            textarea.readOnly = false;
+            finished = false;
+            return;
           }
-        } else {
-          textEl.textContent = entry.text;
-          textarea.replaceWith(textEl);
         }
+
+        run.classList.remove('editing');
+        error.remove();
+        textEl.textContent = entry.text;
+        textarea.replaceWith(textEl);
+        // The list was redrawn meanwhile (see renderPage), with the old text.
+        if (!run.closest('.day-prose')) renderPage();
       }
 
       textarea.addEventListener('keydown', (ev) => {
@@ -446,6 +460,7 @@
     });
 
     function renderPage() {
+      const unsavedEdits = document.querySelectorAll('.entry-run.editing');
       const filtered = filteredEntries();
       const groups = groupByDate(filtered);
       const totalPages = Math.max(1, Math.ceil(groups.length / DAYS_PER_PAGE));
@@ -466,6 +481,8 @@
       } else {
         renderEntries(pageItems);
       }
+      // Paging or filtering must not throw away an edit that isn't saved yet.
+      document.getElementById('log-body').prepend(...unsavedEdits);
 
       if (totalPages > 1) {
         pager.style.display = '';
