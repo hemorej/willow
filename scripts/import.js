@@ -38,9 +38,9 @@ async function importBdi() {
           id,
           record.takenAt,
           journalCrypto.ENCRYPTION_ENABLED ? null : record.totalScore,
-          journalCrypto.encryptText(record.severity || null),
-          journalCrypto.encryptText(record.note || null),
-          journalCrypto.encryptJSON(record)
+          journalCrypto.encryptText(record.severity || null, `assessment_results.severity.${id}`),
+          journalCrypto.encryptText(record.note || null, `assessment_results.note.${id}`),
+          journalCrypto.encryptJSON(record, `assessment_results.data.${id}`)
         ]
       );
       rowCount ? imported++ : skipped++;
@@ -71,7 +71,7 @@ async function importCbt() {
         `INSERT INTO cbt_entries (filename, saved_at, data)
          VALUES ($1, $2, $3)
          ON CONFLICT (filename) DO NOTHING`,
-        [file, savedAt, journalCrypto.encryptJSON(record)]
+        [file, savedAt, journalCrypto.encryptJSON(record, `cbt_entries.data.${file}`)]
       );
       rowCount ? imported++ : skipped++;
     } catch (err) {

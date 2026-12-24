@@ -291,9 +291,13 @@
 
           const textEl = document.createElement('span');
           textEl.className = 'entry-text-inline';
-          textEl.textContent = e.text.trim();
-          textEl.tabIndex = 0;
-          textEl.addEventListener('click', () => startEdit(run, textEl, e));
+          if (e.text === null) {
+            textEl.textContent = '[This entry could not be read]';
+          } else {
+            textEl.textContent = e.text.trim();
+            textEl.tabIndex = 0;
+            textEl.addEventListener('click', () => startEdit(run, textEl, e));
+          }
           run.appendChild(textEl);
 
           if (hasFollowup(e)) {

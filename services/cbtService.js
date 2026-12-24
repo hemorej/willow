@@ -36,7 +36,7 @@ async function submit(body) {
 
   await pool.query(
     'INSERT INTO cbt_entries (filename, saved_at, data) VALUES ($1, $2, $3)',
-    [filename, record.savedAt, journalCrypto.encryptJSON(record)]
+    [filename, record.savedAt, journalCrypto.encryptJSON(record, `cbt_entries.data.${filename}`)]
   );
 
   return { filename };
@@ -53,7 +53,7 @@ async function listEntries() {
     'SELECT filename, saved_at, data FROM cbt_entries ORDER BY saved_at DESC'
   );
   return rows.map((r) => {
-    const data = journalCrypto.decryptJSON(r.data);
+    const data = journalCrypto.decryptJSON(r.data, `cbt_entries.data.${r.filename}`);
     return {
       filename: r.filename,
       savedAt: r.saved_at,
@@ -75,7 +75,7 @@ async function getEntry(filename) {
   if (!CBT_SAFE_FILENAME.test(filename)) return { invalid: true };
   const { rows } = await pool.query('SELECT data FROM cbt_entries WHERE filename = $1', [filename]);
   if (!rows.length) return { notFound: true };
-  return { record: journalCrypto.decryptJSON(rows[0].data) };
+  return { record: journalCrypto.decryptJSON(rows[0].data, `cbt_entries.data.${filename}`) };
 }
 
 module.exports = { submit, listEntries, getEntry, CBT_SAFE_FILENAME };

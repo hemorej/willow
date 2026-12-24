@@ -241,7 +241,7 @@ async function createEntry(body) {
       `INSERT INTO journal_entries (id, entry_date, entry_order, body, entry_type, type_tag, data, client_key, client_revision)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (client_key) DO NOTHING`,
-      [id, date, order, journalCrypto.encryptText(text), entryType, typeTag, journalCrypto.encryptJSON(record), clientKey, clientRevision]
+      [id, date, order, journalCrypto.encryptText(text, `journal_entries.body.${id}`), entryType, typeTag, journalCrypto.encryptJSON(record, `journal_entries.data.${id}`), clientKey, clientRevision]
     );
 
     // A repeat: keep the original id and order, and apply this attempt only if
@@ -253,11 +253,11 @@ async function createEntry(body) {
         `UPDATE journal_entries
          SET entry_date = $1, body = $2, entry_type = $3, type_tag = $4, data = $5, client_revision = $6
          WHERE id = $7 AND client_revision < $6`,
-        [date, journalCrypto.encryptText(record.text), entryType, typeTag, journalCrypto.encryptJSON(record), clientRevision, record.id]
+        [date, journalCrypto.encryptText(record.text, `journal_entries.body.${record.id}`), entryType, typeTag, journalCrypto.encryptJSON(record, `journal_entries.data.${record.id}`), clientRevision, record.id]
       );
       if (!updated.rowCount) {
         const stored = await client.query('SELECT data FROM journal_entries WHERE id = $1', [record.id]);
-        record = journalCrypto.decryptJSON(stored.rows[0].data);
+        record = journalCrypto.decryptJSON(stored.rows[0].data, `journal_entries.data.${record.id}`);
       }
     }
 
@@ -271,7 +271,7 @@ async function createEntry(body) {
       if (fitsTheme) {
         await client.query(
           'UPDATE journal_followups SET entry_id = $1, answer = $2 WHERE id = $3 AND entry_id IS NULL',
-          [record.id, journalCrypto.encryptText(followupAnswer), followupId]
+          [record.id, journalCrypto.encryptText(followupAnswer, `journal_followups.answer.${followupId}`), followupId]
         );
       } else {
         logger.warn('journal.followup_answer_mismatched', { followupId });
@@ -290,16 +290,27 @@ async function createEntry(body) {
   return { entry: record };
 }
 
+/** Decrypt a column for the log, or null if it can't be read, so one bad value can't hide every entry. */
+function tryDecrypt(stored, location) {
+  try {
+    return journalCrypto.decryptText(stored, location);
+  } catch (err) {
+    logger.error('journal.decrypt_failed', { location, err: err.message });
+    return null;
+  }
+}
+
 /**
  * All entries that have text, newest-first, with any answered followup joined in and all
- * ciphertext fields decrypted for the client.
+ * ciphertext fields decrypted for the client. An entry that can't be decrypted
+ * has null text.
  *
  * @returns {Promise<Array<object>>}
  */
 async function listEntries() {
   const { rows } = await pool.query(
     `SELECT je.id, je.entry_date, je.entry_order, je.body, je.entry_type, je.type_tag,
-            jf.theme AS followup_theme, jf.question AS followup_question, jf.answer AS followup_answer
+            jf.id AS followup_id, jf.theme AS followup_theme, jf.question AS followup_question, jf.answer AS followup_answer
      FROM journal_entries je
      LEFT JOIN journal_followups jf ON jf.entry_id = je.id AND jf.answer IS NOT NULL
      WHERE je.body IS NOT NULL
@@ -309,9 +320,9 @@ async function listEntries() {
     id: r.id,
     date: r.entry_date.toISOString().slice(0, 10),
     order: Number(r.entry_order),
-    text: journalCrypto.decryptText(r.body),
+    text: tryDecrypt(r.body, `journal_entries.body.${r.id}`),
     ...fromTypeColumns(r.entry_type, r.type_tag),
-    ...fromFollowupColumns(r.followup_theme || null, r.followup_question || null, journalCrypto.decryptText(r.followup_answer))
+    ...fromFollowupColumns(r.followup_theme || null, r.followup_question || null, tryDecrypt(r.followup_answer, `journal_followups.answer.${r.followup_id}`))
   }));
 }
 
@@ -327,10 +338,10 @@ async function updateEntry(id, text) {
   const { rows } = await pool.query('SELECT data FROM journal_entries WHERE id = $1', [id]);
   if (!rows.length) return { notFound: true };
 
-  const data = { ...journalCrypto.decryptJSON(rows[0].data), text };
+  const data = { ...journalCrypto.decryptJSON(rows[0].data, `journal_entries.data.${id}`), text };
   await pool.query(
     'UPDATE journal_entries SET body = $1, data = $2 WHERE id = $3',
-    [journalCrypto.encryptText(text), journalCrypto.encryptJSON(data), id]
+    [journalCrypto.encryptText(text, `journal_entries.body.${id}`), journalCrypto.encryptJSON(data, `journal_entries.data.${id}`), id]
   );
   return { text };
 }

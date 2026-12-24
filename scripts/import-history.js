@@ -123,7 +123,7 @@ async function importGratitudeCsv(file, nextOrder) {
         `INSERT INTO journal_entries (id, entry_date, entry_order, body, entry_type, type_tag, data)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (id) DO NOTHING`,
-        [id, date, order, journalCrypto.encryptText(text || null), 'gratitude', tag, journalCrypto.encryptJSON(record)]
+        [id, date, order, journalCrypto.encryptText(text || null, `journal_entries.body.${id}`), 'gratitude', tag, journalCrypto.encryptJSON(record, `journal_entries.data.${id}`)]
       );
       rowCount ? imported++ : skipped++;
     } catch (err) {
@@ -179,7 +179,7 @@ async function importJournalTxt(nextOrder) {
         `INSERT INTO journal_entries (id, entry_date, entry_order, body, entry_type, type_tag, data)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (id) DO NOTHING`,
-        [id, entry.date, order, journalCrypto.encryptText(entry.text), 'log', null, journalCrypto.encryptJSON(record)]
+        [id, entry.date, order, journalCrypto.encryptText(entry.text, `journal_entries.body.${id}`), 'log', null, journalCrypto.encryptJSON(record, `journal_entries.data.${id}`)]
       );
       rowCount ? imported++ : skipped++;
     } catch (err) {

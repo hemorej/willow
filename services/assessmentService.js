@@ -45,9 +45,9 @@ async function createResult(body) {
       CURRENT_INSTRUMENT,
       iso,
       journalCrypto.ENCRYPTION_ENABLED ? null : totalScore,
-      journalCrypto.encryptText(record.severity),
-      journalCrypto.encryptText(record.note),
-      journalCrypto.encryptJSON(record)
+      journalCrypto.encryptText(record.severity, `assessment_results.severity.${id}`),
+      journalCrypto.encryptText(record.note, `assessment_results.note.${id}`),
+      journalCrypto.encryptJSON(record, `assessment_results.data.${id}`)
     ]
   );
 
@@ -67,9 +67,9 @@ async function listResults() {
     id: r.id,
     instrument: r.instrument,
     takenAt: r.taken_at,
-    totalScore: r.total_score ?? journalCrypto.decryptJSON(r.data).totalScore,
-    severity: journalCrypto.decryptText(r.severity),
-    note: journalCrypto.decryptText(r.note)
+    totalScore: r.total_score ?? journalCrypto.decryptJSON(r.data, `assessment_results.data.${r.id}`).totalScore,
+    severity: journalCrypto.decryptText(r.severity, `assessment_results.severity.${r.id}`),
+    note: journalCrypto.decryptText(r.note, `assessment_results.note.${r.id}`)
   }));
 }
 
@@ -83,7 +83,7 @@ async function getResult(id) {
   if (!ASSESSMENT_SAFE_ID.test(id)) return { invalid: true };
   const { rows } = await pool.query('SELECT instrument, data FROM assessment_results WHERE id = $1', [id]);
   if (!rows.length) return { notFound: true };
-  return { data: { instrument: rows[0].instrument, ...journalCrypto.decryptJSON(rows[0].data) } };
+  return { data: { instrument: rows[0].instrument, ...journalCrypto.decryptJSON(rows[0].data, `assessment_results.data.${id}`) } };
 }
 
 module.exports = { createResult, listResults, getResult, ASSESSMENT_SAFE_ID, CURRENT_INSTRUMENT };
