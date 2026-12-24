@@ -1,5 +1,5 @@
 // App entry point. Middleware order matters and is: security headers → body
-// parsers → request log → session → rate limit → auth gate → static files → API routes. `start()`
+// parsers → request log → rate limit → assets → session → auth gate → pages → API routes. `start()`
 // runs the schema bootstrap and arms the daily push reminder before listening.
 
 require('dotenv').config({ quiet: true });
@@ -34,10 +34,27 @@ app.use('/api', noStore);
 app.use(express.json({ limit: '256kb' }));
 app.use(express.urlencoded({ extended: false }));
 app.use(requestLog);
+app.use(globalLimiter);
+
+const serveStatic = express.static(STATIC_DIR, {
+  maxAge: '1d',
+  setHeaders: (res, filePath) => {
+    // HTML, the service worker, and the manifest are unhashed shell files —
+    // an iOS home-screen webclip has no reload affordance and will otherwise
+    // sit on a stale cached copy indefinitely, pointing at old hashed assets.
+    if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('manifest.json')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+});
+// Assets hold no private data, so they skip the session lookup. Anything else,
+// pages included, is served after the auth gate below.
+app.use((req, res, next) => (/\.(js|css|png|svg|woff2)$/.test(req.path) ? serveStatic(req, res, next) : next()));
 
 // lgtm[js/missing-token-validation] -- CSRF is handled by validateCsrf on all mutation routes; sameSite:strict provides browser-level protection
 app.use(session({
-  store: new PgSession({ pool, createTableIfMissing: true }),
+  // disableTouch: a session ends 30 days after login, even if it is in use.
+  store: new PgSession({ pool, createTableIfMissing: true, disableTouch: true }),
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
@@ -49,19 +66,8 @@ app.use(session({
   }
 }));
 
-app.use(globalLimiter);
 app.use(requireAuth);
-app.use(express.static(STATIC_DIR, {
-  maxAge: '1d',
-  setHeaders: (res, filePath) => {
-    // HTML, the service worker, and the manifest are unhashed shell files —
-    // an iOS home-screen webclip has no reload affordance and will otherwise
-    // sit on a stale cached copy indefinitely, pointing at old hashed assets.
-    if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('manifest.json')) {
-      res.setHeader('Cache-Control', 'no-cache');
-    }
-  }
-}));
+app.use(serveStatic);
 app.get('/login', (_req, res) => res.sendFile(path.join(STATIC_DIR, 'login.html')));
 
 app.use(routes);

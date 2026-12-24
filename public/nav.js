@@ -25,3 +25,15 @@
     if (e.key === 'Escape') close();
   });
 })();
+
+// Back can restore a page from memory, private text included, after signing out.
+// Hide pages as they are left, and show them again only if still signed in.
+window.addEventListener('pagehide', (e) => {
+  if (e.persisted) document.documentElement.style.visibility = 'hidden';
+});
+window.addEventListener('pageshow', async (e) => {
+  if (!e.persisted) return;
+  const res = await fetch('/api/csrf-token').catch(() => null);
+  if (res?.ok) document.documentElement.style.visibility = '';
+  else location.reload(); // redirects to the login page
+});
