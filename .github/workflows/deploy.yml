@@ -97,7 +97,10 @@ jobs:
           doctl secrets get "$APP" --region tor1 --kvs > kv.txt
           python3 - <<'PY'
           import re, sys
-          want = [l.strip() for l in open("infra/secrets.list") if l.strip() and not l.startswith("#")]
+          # A trailing "?" marks an optional key: it may be missing or empty.
+          listed = [l.strip() for l in open("infra/secrets.list") if l.strip() and not l.startswith("#")]
+          want = [k for k in listed if not k.endswith("?")]
+          known = {k.rstrip("?") for k in listed}
           got = {}
           for line in open("kv.txt"):
               line = line.rstrip("\n")
@@ -108,7 +111,7 @@ jobs:
               got[k] = v
           missing = [k for k in want if not got.get(k)]
           if missing: sys.exit("missing or empty in secret: " + ", ".join(missing))
-          extra = [k for k in got if k not in want]
+          extra = [k for k in got if k not in known]
           if extra: print("::warning::keys not in infra/secrets.list: " + ", ".join(extra))
           with open("rel/.deploy/env", "w") as f:
               for k, v in got.items(): f.write(f"{k}='{v}'\n")

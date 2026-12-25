@@ -393,10 +393,14 @@
       let items = [];
       try {
         const resp = await fetch('/api/results');
+        // An error response must not look like an empty history.
+        if (!resp.ok) throw Object.assign(new Error(`responded ${resp.status}`), { status: resp.status });
         const data = await resp.json();
         items = data.results || [];
       } catch (e) {
-        subEl.textContent = 'Could not load results.';
+        subEl.textContent = e.status === 401
+          ? 'You’ve been signed out. Reload the page to sign in.'
+          : 'Could not load results. Reload the page to try again.';
         return;
       }
 

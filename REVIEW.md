@@ -47,7 +47,7 @@ Build and deploy:
 - Requests go through `routes/`, `controllers/`, then `services/`; request-path SQL stays in services.
 - A new `public/*.js` or `.css` file must be listed in `scripts/build.js`, or it is missing from `dist/`.
 - A new top-level runtime file or folder must be added to the archive list in `.github/workflows/deploy.yml`.
-- A new production setting goes in `infra/secrets.list`. The deploy fails if a listed key is missing or empty, so the secret must be set before merging.
+- A new production setting goes in `infra/secrets.list`. The deploy fails if a listed key is missing or empty, so the secret must be set before merging. Only keys ending in `?` may be left unset.
 - Use pnpm. Fonts are self-hosted.
 
 Values duplicated by hand, which must change together:
@@ -80,3 +80,7 @@ Each of these was fixed. Check that a change doesn't bring one back.
 - Sessions were renewed indefinitely, survived a password change or kept a pre-login id, and private pages reappeared with Back: check session lifetime, regeneration, revocation and pages restored from cache.
 - A stop request overtaking its start still ran paid generation, and bad audio was retried and billed again: check cancellation order and which failures retry.
 - A leftover `dist/` or cached shell served stale assets: check caching headers and watch mode.
+- The deploy failed when an optional or temporary setting was empty: check new optional keys in `infra/secrets.list` end in `?`.
+- A double click saved a thought record twice: check every save button is disabled while its request is in flight.
+- After signing in again, saving a thought record kept failing on a cached token, and reloading lost the answers: check a 401 or 403 clears the cached CSRF token.
+- A failed check-in history load looked like an empty history: check the response status before reading the body.
