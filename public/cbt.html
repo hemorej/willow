@@ -213,6 +213,7 @@ const state = {
   view: "quiz",
   stepIndex: 0,
   saved: null,
+  saving: false,
   saveError: null,
   answers: freshAnswers(),
   entries: null,
@@ -598,7 +599,7 @@ function renderQuiz() {
   const back = document.createElement("button");
   back.className = "secondary";
   back.textContent = "Back";
-  back.disabled = state.stepIndex === 0;
+  back.disabled = state.saving || state.stepIndex === 0;
   back.addEventListener("click", () => {
     if (state.stepIndex > 0) {
       state.stepIndex--;
@@ -614,6 +615,7 @@ function renderQuiz() {
   const next = document.createElement("button");
   if (state.stepIndex === STEPS.length - 1) {
     next.textContent = "Save";
+    next.disabled = state.saving;
     next.addEventListener("click", submit);
   } else {
     next.textContent = "Next";
@@ -802,26 +804,30 @@ function render() {
 }
 
 async function submit() {
+  if (state.saving) return; // a second click would store the record twice
+  state.saving = true;
   state.saveError = null;
+  // Taken now, so leaving the form while this is in flight can't change it.
+  const body = JSON.stringify(state.answers);
+  render();
   try {
     const res = await fetch("/api/cbt/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": await getCsrfToken() },
-      body: JSON.stringify(state.answers),
+      body,
     });
+    // The cached token is stale if the session changed; refetch next time.
+    if (res.status === 401 || res.status === 403) _csrfToken = null;
+    if (res.status === 401) throw new Error("you’ve been signed out. Sign in from another tab, then save again.");
     const data = await res.json();
-    if (!res.ok || !data.ok) {
-      state.saveError = data.error || ("HTTP " + res.status);
-      render();
-      return;
-    }
+    if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
     state.saved = data;
-    render();
-    window.scrollTo({ top: 0 });
   } catch (e) {
     state.saveError = e.message;
-    render();
   }
+  state.saving = false;
+  render();
+  if (state.saved) window.scrollTo({ top: 0 });
 }
 
 if (location.hash === "#list") {
