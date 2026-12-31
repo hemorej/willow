@@ -72,7 +72,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `ANTHROPIC_API_KEY` / `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` | No | All three enable guided meditations (script by Claude, voice by ElevenLabs; both are paid APIs). |
 | `REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the daily push reminder. Default `20:00`. Set `TZ` to pin the server timezone. |
 | `CHECKIN_REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the Thursday fortnightly check-in nudge. Default `09:00`. |
-| `MEDITATION_REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the meditation nudge, sent after 10 days without a meditation. Default `12:00`. |
+| `MEDITATION_REMINDER_TIME` | No | `HH:MM` (24h, server-local) for the meditation nudge, sent after 10 days without a meditation, then every 5 days until the next one. Default `12:00`. |
 | `MEDITATION_HEARTBEAT_URL` | No | Pinged after each daily run of the meditation check. Only when push and meditations are enabled |
 
 ## Development
