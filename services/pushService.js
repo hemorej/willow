@@ -128,9 +128,10 @@ async function isCheckinDue(now = new Date()) {
 }
 
 // Meditation nudge: sent once MEDITATION_GAP_DAYS calendar days have passed
-// since the last meditation, then again at the same interval until there is a
+// since the last meditation, then every MEDITATION_REPEAT_DAYS until there is a
 // new one. Nothing is sent to someone who has never meditated.
 const MEDITATION_GAP_DAYS = 10;
+const MEDITATION_REPEAT_DAYS = 5;
 const MEDITATION_URL = '/meditate.html';
 const MEDITATION_MESSAGES = [
   'A few quiet minutes are here whenever you like.',
@@ -142,7 +143,7 @@ const MEDITATION_MESSAGES = [
 ];
 
 /**
- * Whether the last meditation (and the last nudge) are old enough. Post-meditation
+ * Whether the last meditation, or the last nudge since it, is old enough. Post-meditation
  * notes count too, which covers sessions from before meditation_events existed.
  * @param {Date} [now] @returns {Promise<boolean>}
  */
@@ -158,9 +159,11 @@ async function isMeditationReminderDue(now = new Date()) {
   const { meditated, nudged } = rows[0];
   if (!meditated) return false;
   const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const latest = nudged && nudged > meditated ? nudged : meditated;
+  const alreadyNudged = nudged && nudged > meditated;
+  const since = alreadyNudged ? nudged : meditated;
+  const gap = alreadyNudged ? MEDITATION_REPEAT_DAYS : MEDITATION_GAP_DAYS;
   // Rounded, as a day across a DST change isn't exactly 24h.
-  return Math.round((day(now) - day(latest)) / (24 * 60 * 60 * 1000)) >= MEDITATION_GAP_DAYS;
+  return Math.round((day(now) - day(since)) / (24 * 60 * 60 * 1000)) >= gap;
 }
 
 /**
