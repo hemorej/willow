@@ -7,8 +7,6 @@ allowBuilds:
 # hours to a couple of days, so this buys that detection window before
 # a bad version can land in our lockfile. 4320 minutes = 3 days.
 minimumReleaseAge: 4320
-minimumReleaseAgeExclude:
-  - 'https-proxy-agent@9.1.2' # GHSA-vm7h-wv5r-wjv6; provenance-attested, diff is the fix only; remove after 2027-01-01
 # Exceptions for packages where we need to react fast (e.g. security
 # patches you've manually verified): add the package name here.
 # minimumReleaseAgeExclude:
